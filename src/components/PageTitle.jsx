@@ -1,12 +1,13 @@
 import React from 'react';
     import { Helmet } from 'react-helmet';
     import { motion } from 'framer-motion';
+    import { BRAND } from '@/lib/brand';
 
     const PageTitle = ({ title, description }) => {
       return (
         <>
           <Helmet>
-            <title>{`${title} | EarlCoin DAO`}</title>
+            <title>{`${title} | ${BRAND.name}`}</title>
             <meta name="description" content={description} />
           </Helmet>
           <motion.div

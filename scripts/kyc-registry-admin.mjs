@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 /**
- * Admin helper for EARLCoin KYC registry.
+ * Fail-closed admin helper for the fre.market KYC registry.
  *
  * Commands:
  *   node scripts/kyc-registry-admin.mjs status <wallet>
- *   node scripts/kyc-registry-admin.mjs verify <wallet>
- *   node scripts/kyc-registry-admin.mjs block <wallet>
- *   node scripts/kyc-registry-admin.mjs revoke <wallet>
- *   node scripts/kyc-registry-admin.mjs recover <oldWallet> <newWallet>
+ *   node scripts/kyc-registry-admin.mjs verify <wallet> --mainnet --execute
+ *   node scripts/kyc-registry-admin.mjs block <wallet> --mainnet --execute
+ *   node scripts/kyc-registry-admin.mjs revoke <wallet> --mainnet --execute
+ *   node scripts/kyc-registry-admin.mjs recover <oldWallet> <newWallet> --mainnet --execute
  *
  * Wallets must opt into the registry before admin status writes can succeed.
  */
@@ -27,8 +27,11 @@ function loadDotEnv(path) {
 }
 loadDotEnv('.env.local');
 
-const [cmd, wallet, newWallet] = process.argv.slice(2);
-const APP_ID = Number(process.env.VITE_KYC_REGISTRY_APP_ID || process.env.KYC_REGISTRY_APP_ID || '0');
+const cliArgs = process.argv.slice(2);
+const flags = new Set(cliArgs.filter((arg) => arg.startsWith('--')));
+const [cmd, wallet, newWallet] = cliArgs.filter((arg) => !arg.startsWith('--'));
+const EXPECTED_APP_ID = Number(process.env.FRE_MARKET_KYC_REGISTRY_APP_ID || '3547975401');
+const APP_ID = Number(process.env.VITE_KYC_REGISTRY_APP_ID || process.env.KYC_REGISTRY_APP_ID || EXPECTED_APP_ID);
 const ALGOD_URL = process.env.VITE_ALGOD_URL || process.env.ALGOD_URL || 'https://mainnet-api.4160.nodely.dev';
 const mnemonic = (process.env.GOV_ADMIN_MNEMONIC || '').trim().replace(/\s+/g, ' ');
 if (!APP_ID) { console.error('KYC_REGISTRY_APP_ID required'); process.exit(1); }
@@ -47,15 +50,63 @@ function localStateFor(account, appId) {
   return out;
 }
 
-async function printStatus(addr) {
+function decodeGlobalState(application) {
+  return new Map((application.params?.['global-state'] || []).map((item) => [
+    Buffer.from(item.key, 'base64').toString(),
+    item.value?.type === 2 ? Number(item.value.uint || 0) : item.value?.bytes,
+  ]));
+}
+
+async function inspectRegistry(expectedAdmin = '') {
+  const [application, params] = await Promise.all([
+    algod.getApplicationByID(APP_ID).do(),
+    algod.getTransactionParams().do(),
+  ]);
+  const globalState = decodeGlobalState(application);
+  const adminBytes = globalState.get('admin');
+  const admin = adminBytes ? algosdk.encodeAddress(Buffer.from(adminBytes, 'base64')) : '';
+  const checks = {
+    appId: APP_ID === EXPECTED_APP_ID,
+    mainnet: params.genesisID === 'mainnet-v1.0',
+    globalSchema: application.params?.['global-state-schema']?.['num-byte-slice'] === 1
+      && application.params?.['global-state-schema']?.['num-uint'] === 1,
+    localSchema: application.params?.['local-state-schema']?.['num-byte-slice'] === 0
+      && application.params?.['local-state-schema']?.['num-uint'] === 4,
+    admin: expectedAdmin ? admin === expectedAdmin : Boolean(admin),
+    paused: [0, 1].includes(globalState.get('paused')),
+  };
+  const failed = Object.entries(checks).filter(([, ok]) => !ok).map(([name]) => name);
+  if (failed.length) throw new Error(`KYC registry verification failed: ${failed.join(', ')}`);
+  return { admin, paused: globalState.get('paused') };
+}
+
+function requireWriteConfirmation() {
+  if (!flags.has('--mainnet') || !flags.has('--execute')) {
+    throw new Error('Writes require both --mainnet and --execute');
+  }
+}
+
+async function requireOptedIn(addr) {
   const account = await algod.accountInformation(addr).do();
-  console.log(JSON.stringify({ wallet: addr, registryAppId: APP_ID, ...localStateFor(account, APP_ID) }, null, 2));
+  if (!localStateFor(account, APP_ID).optedIn) {
+    throw new Error(`${addr} has not opted into KYC registry ${APP_ID}`);
+  }
+}
+
+async function printStatus(addr) {
+  const registry = await inspectRegistry();
+  const account = await algod.accountInformation(addr).do();
+  console.log(JSON.stringify({ wallet: addr, registryAppId: APP_ID, registryPaused: registry.paused, ...localStateFor(account, APP_ID) }, null, 2));
 }
 
 async function adminCall(method, target, args = []) {
+  requireWriteConfirmation();
   if (!mnemonic) throw new Error('GOV_ADMIN_MNEMONIC required for writes');
   const admin = algosdk.mnemonicToSecretKey(mnemonic);
   const adminAddr = typeof admin.addr === 'string' ? admin.addr : algosdk.encodeAddress(admin.addr.publicKey);
+  const registry = await inspectRegistry(adminAddr);
+  if (registry.paused) throw new Error('KYC registry is paused');
+  await requireOptedIn(target);
   const params = await algod.getTransactionParams().do();
   const txn = algosdk.makeApplicationCallTxnFromObject({
     from: adminAddr,
@@ -70,6 +121,32 @@ async function adminCall(method, target, args = []) {
   console.log(`${method} ${target}: ${txId}`);
 }
 
+async function recoverWallet(oldWallet, replacementWallet) {
+  requireWriteConfirmation();
+  if (!mnemonic) throw new Error('GOV_ADMIN_MNEMONIC required for writes');
+  const admin = algosdk.mnemonicToSecretKey(mnemonic);
+  const adminAddr = typeof admin.addr === 'string' ? admin.addr : algosdk.encodeAddress(admin.addr.publicKey);
+  const registry = await inspectRegistry(adminAddr);
+  if (registry.paused) throw new Error('KYC registry is paused');
+  await Promise.all([requireOptedIn(oldWallet), requireOptedIn(replacementWallet)]);
+  const params = await algod.getTransactionParams().do();
+  const makeCall = (method, target) => algosdk.makeApplicationCallTxnFromObject({
+    from: adminAddr,
+    appIndex: APP_ID,
+    appArgs: [enc.encode(method)],
+    accounts: [target],
+    suggestedParams: params,
+  });
+  const group = algosdk.assignGroupID([
+    makeCall('block', oldWallet),
+    makeCall('verify', replacementWallet),
+  ]);
+  const signed = group.map((txn) => txn.signTxn(admin.sk));
+  const { txId } = await algod.sendRawTransaction(signed).do();
+  await algosdk.waitForConfirmation(algod, txId, 6);
+  console.log(`recover ${oldWallet} -> ${replacementWallet}: ${txId}`);
+}
+
 async function main() {
   if (cmd === 'status') return printStatus(wallet);
   if (cmd === 'verify') return adminCall('verify', wallet);
@@ -77,9 +154,7 @@ async function main() {
   if (cmd === 'revoke') return adminCall('revoke', wallet);
   if (cmd === 'recover') {
     if (!newWallet) throw new Error('recover requires <oldWallet> <newWallet>');
-    await adminCall('block', wallet);
-    await adminCall('verify', newWallet);
-    return;
+    return recoverWallet(wallet, newWallet);
   }
   throw new Error(`Unknown command: ${cmd}`);
 }

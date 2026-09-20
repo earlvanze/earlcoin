@@ -1,50 +1,38 @@
 #!/bin/bash
-# Build + FTP deploy + Cloudflare cache purge
 set -euo pipefail
 
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$ROOT_DIR"
 
-load_build_env() {
-  while IFS='=' read -r key _; do
-    if [[ "$key" == VITE_* ]]; then
-      unset "$key"
-    fi
-  done < <(env)
+if [ "${1:-}" != "--execute" ]; then
+  echo "Dry run: would build and upload fre.market."
+  echo "Execute only after launch approval: ./deploy.sh --execute"
+  exit 0
+fi
 
+load_build_env() {
+  # Preserve explicitly supplied CI/runtime values. Local files, when present,
+  # remain the convenient source for operator-run deployments.
   set -a
   [ -f "$ROOT_DIR/.env" ] && . "$ROOT_DIR/.env"
   [ -f "$ROOT_DIR/.env.local" ] && . "$ROOT_DIR/.env.local"
   set +a
 }
 
-echo "=== EarlCoin Deployment ==="
-echo ""
-
-echo "1. Building production bundle..."
+echo "Building fre.market production bundle..."
 load_build_env
-npm run build
-
-echo ""
-echo "2. Deploying to Hostinger FTP..."
-"$ROOT_DIR/deploy-ftp.sh"
-
-echo ""
-echo "3. Purging Cloudflare cache..."
-if [ -n "${CLOUDFLARE_API_TOKEN:-}" ]; then
-  RESULT=$(curl -s -X POST "https://api.cloudflare.com/client/v4/zones/691a9c53ce375755cd4e766e07507c82/purge_cache"     -H "Authorization: Bearer $CLOUDFLARE_API_TOKEN"     -H "Content-Type: application/json"     --data '{"purge_everything":true}')
-
-  if echo "$RESULT" | grep -q '"success":true'; then
-    echo "✓ Cache purged successfully"
-  else
-    echo "⚠ Cache purge failed (check API token)"
-    echo "$RESULT" | head -5
-  fi
-else
-  echo "⚠ CLOUDFLARE_API_TOKEN not set"
+npm run verify:release
+npm test
+contract_python="${FRE_MARKET_CONTRACT_PYTHON:-$ROOT_DIR/contracts/.venv/bin/python}"
+if [ ! -x "$contract_python" ]; then
+  echo "Missing isolated contract verifier. Run: python3 -m venv contracts/.venv && contracts/.venv/bin/pip install -r contracts/requirements.txt" >&2
+  exit 1
 fi
+"$contract_python" contracts/verify_fractional_market.py
+npm run build
+npm run verify:release-artifacts
 
-echo ""
-echo "=== Deploy Complete ==="
-echo "Site: https://app.earlco.in"
-echo "Build: $(ls -t dist/assets/*.js | head -1 | xargs basename)"
+echo "Uploading to the explicitly configured fre.market FTP target..."
+"$ROOT_DIR/deploy-ftp.sh" --execute
+
+echo "Deploy complete: https://fre.market"

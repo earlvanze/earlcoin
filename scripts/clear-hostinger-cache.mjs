@@ -4,11 +4,17 @@
 
 import puppeteer from 'puppeteer';
 
-const HPANEL_URL = 'https://hpanel.hostinger.com/websites/app.earlco.in/performance/cache-manager';
+const hostingerSite = process.env.HOSTINGER_SITE || 'fre.market';
+const HPANEL_URL = `https://hpanel.hostinger.com/websites/${hostingerSite}/performance/cache-manager`;
+const execute = process.argv.includes('--execute');
 const HOSTINGER_EMAIL = process.env.HOSTINGER_EMAIL || '';
 const HOSTINGER_PASSWORD = process.env.HOSTINGER_PASSWORD || '';
 
 async function clearCache() {
+  if (!execute) {
+    console.log(`Dry run only. Hostinger cache target: ${hostingerSite}. Re-run with --execute after deployment approval.`);
+    return;
+  }
   const browser = await puppeteer.launch({
     headless: 'new',
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-gpu'],

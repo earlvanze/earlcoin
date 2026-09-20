@@ -1,20 +1,29 @@
+Options -MultiViews
 <IfModule mod_rewrite.c>
   RewriteEngine On
   RewriteBase /
 
-  # Do not serve the SPA shell for missing build assets. A stale cached
-  # index should fail fast instead of loading HTML as JavaScript/CSS.
+  # The other owned FRE Market domains are protective aliases. Keep one
+  # canonical origin for wallet sessions, indexing, and application state.
+  RewriteCond %{HTTP_HOST} ^(?:www\.fre\.market|(?:www\.)?fremarket\.(?:com|uk|eu))$ [NC]
+  RewriteRule ^ https://fre.market%{REQUEST_URI} [R=301,L,NE]
+
+  # A stale cached shell must not turn a missing JS/CSS asset into HTML.
   RewriteCond %{REQUEST_URI} ^/assets/
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteRule ^ - [R=404,L]
 
+  # Preserve build assets and the same-origin PHP marketplace proxy, then
+  # provide the React Router history fallback.
   RewriteCond %{REQUEST_FILENAME} !-f
   RewriteCond %{REQUEST_FILENAME} !-d
   RewriteRule ^ index.html [L]
 </IfModule>
 
 <IfModule mod_headers.c>
-  Header set X-Powered-By "Hostinger Horizons"
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
   <FilesMatch "^(index\.html)?$">
     Header set Cache-Control "no-store, no-cache, must-revalidate, max-age=0"
     Header set Pragma "no-cache"

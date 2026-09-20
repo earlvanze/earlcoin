@@ -12,7 +12,8 @@ import { Badge } from '@/components/ui/badge';
 import { useToast } from '@/components/ui/use-toast';
 import { PlusCircle, XCircle, Loader2, Sparkles, FileText, Building, DollarSign, Settings, AlertCircle } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
-import { usePortfolioData } from '@/hooks/usePortfolioData';
+import { fetchMarketplaceProperties } from '@/lib/loftyDeals';
+import { getMarketplaceAuthority, getMarketplaceOrganizationLabel } from '@/lib/loftyDeals';
 
 // Generate proposal from Lofty deal data
 const generateFromDeal = (params, portfolioData) => {
@@ -274,12 +275,50 @@ const CreateProposal = () => {
     const [propertyId, setPropertyId] = useState('');
     const [dealType, setDealType] = useState('');
     const [prefilled, setPrefilled] = useState(false);
+    const [portfolioData, setPortfolioData] = useState({ properties: [] });
+    const [listingId, setListingId] = useState('');
+    const [catalogLoading, setCatalogLoading] = useState(true);
+    const [catalogError, setCatalogError] = useState('');
     
     const { user, session } = useAuth();
     const navigate = useNavigate();
     const { toast } = useToast();
     const fileInputRef = useRef(null);
-    const { data: portfolioData } = usePortfolioData();
+
+    // Proposal context follows the same authoritative current-ASA catalog as
+    // trading and portfolio views. Legacy wallet constants must never shape a
+    // fre.market governance proposal.
+    useEffect(() => {
+        let cancelled = false;
+        fetchMarketplaceProperties()
+            .then((properties) => {
+                if (cancelled) return;
+                const governableProperties = properties.filter((property) => (
+                    property.listingId && getMarketplaceAuthority(property).governanceSystem === 'fre_market'
+                ));
+                setPortfolioData({ properties: governableProperties });
+                setCatalogError('');
+            })
+            .catch(() => {
+                if (cancelled) return;
+                setPortfolioData({ properties: [] });
+                setCatalogError('The current fre.market governance catalog is unavailable.');
+            })
+            .finally(() => { if (!cancelled) setCatalogLoading(false); });
+        return () => { cancelled = true; };
+    }, []);
+
+    useEffect(() => {
+        if (listingId || portfolioData.properties.length === 0) return;
+        const requestedListingId = searchParams.get('listing_id');
+        const requestedPropertyId = searchParams.get('property_id');
+        const matched = portfolioData.properties.find((property) => (
+            property.listingId === requestedListingId
+            || String(property.id) === String(requestedPropertyId)
+            || String(property.assetId) === String(requestedPropertyId)
+        ));
+        setListingId((matched || portfolioData.properties[0]).listingId);
+    }, [listingId, portfolioData, searchParams]);
 
     // Check for deal data in URL params on mount
     useEffect(() => {
@@ -349,6 +388,12 @@ const CreateProposal = () => {
             return;
         }
 
+        const selectedListing = portfolioData.properties.find((property) => property.listingId === listingId);
+        if (!selectedListing) {
+            toast({ variant: 'destructive', title: 'Governance body required', description: 'Select an active fre.market-governed listing.' });
+            return;
+        }
+
         setLoading(true);
 
         try {
@@ -388,7 +433,8 @@ const CreateProposal = () => {
                     file_hash: fileHashHex,
                     vote_start_ts: startTs,
                     vote_end_ts: endTs,
-                    property_id: propertyId || null,
+                    listing_id: selectedListing.listingId,
+                    property_id: selectedListing.id || null,
                     deal_type: dealType || null,
                 }])
                 .select()
@@ -436,7 +482,7 @@ const CreateProposal = () => {
                         <div className="flex items-center gap-3">
                             <Sparkles className="h-5 w-5 text-green-400" />
                             <div className="flex-1">
-                                <span className="font-medium text-green-400">Pre-filled from Lofty Deal</span>
+                                <span className="font-medium text-green-400">Pre-filled from market research</span>
                                 <span className="text-sm text-muted-foreground ml-2">
                                     Property: {searchParams.get('address')} | Type: {dealType}
                                 </span>
@@ -496,6 +542,27 @@ const CreateProposal = () => {
                 </CardHeader>
                 <CardContent>
                     <form onSubmit={handleSubmit} className="space-y-6">
+                        <div className="space-y-2">
+                            <label htmlFor="governanceListing" className="font-medium">Governance body</label>
+                            <select
+                                id="governanceListing"
+                                value={listingId}
+                                onChange={(event) => setListingId(event.target.value)}
+                                disabled={catalogLoading}
+                                required
+                                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50"
+                            >
+                                <option value="">{catalogLoading ? 'Loading current catalog…' : 'Select a listing'}</option>
+                                {portfolioData.properties.map((property) => (
+                                    <option key={property.listingId} value={property.listingId}>
+                                        {getMarketplaceOrganizationLabel(property)} — {property.assetTitle || property.address} (ASA {property.assetId})
+                                    </option>
+                                ))}
+                            </select>
+                            <p className={`text-xs ${catalogError ? 'text-destructive' : 'text-muted-foreground'}`}>
+                                {catalogError || 'The proposal and its votes are scoped to this DAO LLC/current fractional ASA.'}
+                            </p>
+                        </div>
                         <div className="space-y-2">
                             <label htmlFor="title" className="font-medium">Title</label>
                             <Input 
@@ -568,7 +635,7 @@ const CreateProposal = () => {
                             <Button type="button" variant="outline" onClick={() => navigate('/proposals')}>
                                 Cancel
                             </Button>
-                            <Button type="submit" disabled={loading || !session}>
+                            <Button type="submit" disabled={loading || catalogLoading || !listingId || !session}>
                                 {loading ? (
                                     <>
                                         <Loader2 className="mr-2 h-4 w-4 animate-spin" />

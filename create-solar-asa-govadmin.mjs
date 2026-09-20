@@ -13,7 +13,7 @@ const ASA_CONFIG = {
   decimals: 0,
   unitName: 'SOLAR',
   assetName: 'EARLCoin Solar 110 Saddle',
-  url: 'https://app.earlco.in/portfolio',
+  url: 'https://fre.market/portfolio',
   note: 'Tokenized 24.15kW solar system at 110 N Saddle Dr, Idaho Springs CO 80452. $50/share. 1,920 shares escrowed for $96k principal.',
 };
 

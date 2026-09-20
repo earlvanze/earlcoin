@@ -1,0 +1,38 @@
+{
+  "organization": {
+    "slug": "example-property-dao",
+    "legalName": "Example Property DAO LLC",
+    "legalNameSourceUrl": "https://example.com/public-filing",
+    "legalNameSourceLabel": "Articles of Organization",
+    "legalNameVerifiedAt": "2026-09-02T00:00:00Z",
+    "displayName": "Example Property",
+    "managerName": "ECO Systems LLC",
+    "jurisdictionCountry": "US",
+    "jurisdictionState": "WY",
+    "organizationType": "dao_llc",
+    "daoAppId": 123456789,
+    "participantAppId": null
+  },
+  "listing": {
+    "sourcePropertyId": "example-property",
+    "currentAssetId": 1234567890,
+    "assetDecimals": 6,
+    "assetUnit": "EXAMPLE",
+    "assetClass": "real_estate_equity",
+    "assetTitle": "Fractional interest in 123 Example Street",
+    "ownershipInterestPct": 100,
+    "address": "123 Example Street, Example, WY 82001",
+    "city": "Example",
+    "region": "WY",
+    "country": "US",
+    "imageUrl": "https://example.com/property.jpg",
+    "launchCohort": "operator",
+    "propertyLifecycle": "independent_fractional",
+    "governanceSystem": "fre_market",
+    "governanceReason": null,
+    "governanceUrl": "https://fre.market/proposals",
+    "officialCommunicationsUrl": "https://fre.market/proposals",
+    "legacyAssetIds": [],
+    "metadata": {}
+  }
+}

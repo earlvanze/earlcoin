@@ -1,0 +1,435 @@
+{
+  "schemaVersion": 1,
+  "network": "mainnet",
+  "adminAddress": "EQVAIIFMQCDUWXPGXMDPMBZE4EDK667OTOPYMVJOKFUYSQ6BT2NGSIQOZU",
+  "policy": {
+    "decimals": 6,
+    "defaultFrozen": false,
+    "freeze": null,
+    "clawback": null,
+    "legacyAssetsTradable": false
+  },
+  "assets": [
+    {
+      "slug": "danville-1008-east-madison",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Confirm destination wallets for the documented 120/80 allocation",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [],
+      "organization": {
+        "type": "dao_llc",
+        "legalName": "Porcupine LFTY0492 DAO LLC",
+        "evidence": "Executed 2026 operating agreement and organizational resolution"
+      },
+      "ownership": {
+        "evidence": "Resolution records 200 shares at $50 par with a 120/80 member allocation",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "real_estate_equity",
+        "address": "1008 E Madison St, Danville, IL 61832",
+        "ownershipInterestPct": 100
+      },
+      "asa": {
+        "assetName": "fre.market 1008 E Madison",
+        "unitName": "DNV1008",
+        "decimals": 6,
+        "economicTotal": "200",
+        "assetUrl": "https://fre.market/assets/danville-1008-east-madison"
+      },
+      "listingMedia": {
+        "imageUrl": "/assets/danville/danville-1.webp",
+        "source": "Google Maps satellite preview"
+      }
+    },
+    {
+      "slug": "danville-109-illinois",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Confirm destination wallets for the documented 120/80 allocation",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [],
+      "organization": {
+        "type": "dao_llc",
+        "legalName": "Chow Chow LFTY0457 DAO LLC",
+        "evidence": "Executed 2026 operating agreement and organizational resolution"
+      },
+      "ownership": {
+        "evidence": "Resolution records 200 shares at $50 par with a 120/80 member allocation",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "real_estate_equity",
+        "address": "109 Illinois St, Danville, IL 61832",
+        "ownershipInterestPct": 100
+      },
+      "asa": {
+        "assetName": "fre.market 109 Illinois",
+        "unitName": "DNV109",
+        "decimals": 6,
+        "economicTotal": "200",
+        "assetUrl": "https://fre.market/assets/danville-109-illinois"
+      },
+      "listingMedia": {
+        "imageUrl": "/assets/danville/danville-2.webp",
+        "source": "Google Maps satellite preview"
+      }
+    },
+    {
+      "slug": "danville-1104-east-seminary",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Confirm destination wallets for the documented 120/80 allocation",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [],
+      "organization": {
+        "type": "dao_llc",
+        "legalName": "Chihuahua LFTY0453 DAO LLC",
+        "evidence": "Executed 2026 operating agreement and organizational resolution"
+      },
+      "ownership": {
+        "evidence": "Resolution records 200 shares at $50 par with a 120/80 member allocation",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "real_estate_equity",
+        "address": "1104 E Seminary St, Danville, IL 61832",
+        "ownershipInterestPct": 100
+      },
+      "asa": {
+        "assetName": "fre.market 1104 E Seminary",
+        "unitName": "DNV1104",
+        "decimals": 6,
+        "economicTotal": "200",
+        "assetUrl": "https://fre.market/assets/danville-1104-east-seminary"
+      },
+      "listingMedia": {
+        "imageUrl": "/assets/danville/danville-3.webp",
+        "source": "Google Maps satellite preview"
+      }
+    },
+    {
+      "slug": "danville-20-tennessee",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Confirm destination wallets for the documented 120/80 allocation",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [],
+      "organization": {
+        "type": "dao_llc",
+        "legalName": "Bulldog LFTY0449 DAO LLC",
+        "evidence": "Executed 2026 operating agreement and organizational resolution"
+      },
+      "ownership": {
+        "evidence": "Resolution records 200 shares at $50 par with a 120/80 member allocation",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "real_estate_equity",
+        "address": "20 Tennessee Ave, Danville, IL 61832",
+        "ownershipInterestPct": 100
+      },
+      "asa": {
+        "assetName": "fre.market 20 Tennessee",
+        "unitName": "DNV20TN",
+        "decimals": 6,
+        "economicTotal": "200",
+        "assetUrl": "https://fre.market/assets/danville-20-tennessee"
+      },
+      "listingMedia": {
+        "imageUrl": "/assets/danville/danville-4.webp",
+        "source": "Google Maps satellite preview"
+      }
+    },
+    {
+      "slug": "danville-27-south-beard",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Confirm destination wallets for the documented 120/80 allocation",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [],
+      "organization": {
+        "type": "dao_llc",
+        "legalName": "German Shepherd LFTY0451 DAO LLC",
+        "evidence": "Executed 2026 operating agreement and organizational resolution"
+      },
+      "ownership": {
+        "evidence": "Resolution records 200 shares at $50 par with a 120/80 member allocation",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "real_estate_equity",
+        "address": "27 S Beard St, Danville, IL 61832",
+        "ownershipInterestPct": 100
+      },
+      "asa": {
+        "assetName": "fre.market 27 S Beard",
+        "unitName": "DNV27BD",
+        "decimals": 6,
+        "economicTotal": "200",
+        "assetUrl": "https://fre.market/assets/danville-27-south-beard"
+      },
+      "listingMedia": {
+        "imageUrl": "/assets/danville/danville-5.webp",
+        "source": "Google Maps satellite preview"
+      }
+    },
+    {
+      "slug": "danville-39-south-virginia",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Confirm destination wallets for the documented 120/80 allocation",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [],
+      "organization": {
+        "type": "dao_llc",
+        "legalName": "Boxer LFTY0456 DAO LLC",
+        "evidence": "Executed 2026 operating agreement and organizational resolution"
+      },
+      "ownership": {
+        "evidence": "Resolution records 200 shares at $50 par with a 120/80 member allocation",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "real_estate_equity",
+        "address": "39 S Virginia Ave, Danville, IL 61832",
+        "ownershipInterestPct": 100
+      },
+      "asa": {
+        "assetName": "fre.market 39 S Virginia",
+        "unitName": "DNV39VA",
+        "decimals": 6,
+        "economicTotal": "200",
+        "assetUrl": "https://fre.market/assets/danville-39-south-virginia"
+      },
+      "listingMedia": {
+        "imageUrl": "/assets/danville/danville-6.webp",
+        "source": "Google Maps satellite preview"
+      }
+    },
+    {
+      "slug": "umland-nfs-equipment-note",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Confirm how the acquired secured-loan interest should be divided into the initial fractional supply",
+        "Confirm the current holder allocation and destination wallets",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [],
+      "organization": {
+        "type": "dao_llc",
+        "legalName": "Ecosystems Asset Recovery Lending DAO LLC",
+        "evidence": "Fully executed loan purchase agreement effective July 13, 2026"
+      },
+      "ownership": {
+        "evidence": "Executed agreement records acquisition of the defaulted equipment-finance loan documents and their related collateral rights",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "secured_loan_interest",
+        "address": "22164 Umland Circle",
+        "ownershipInterestPct": 100
+      },
+      "asa": {
+        "assetName": "fre.market Umland NFS Note",
+        "unitName": "UMLAND",
+        "decimals": 6,
+        "economicTotal": null,
+        "assetUrl": "https://fre.market/assets/umland-nfs-equipment-note"
+      }
+    },
+    {
+      "slug": "804-south-quitman",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Finalize the premium conversion and cap table required by the August 2, 2026 supplemental resolution",
+        "Confirm fractional supply and destination wallets",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [],
+      "organization": {
+        "type": "dao_llc",
+        "legalName": "Lion LFTY0435 DAO LLC",
+        "evidence": "Executed operating agreement and August 2, 2026 supplemental organizational resolution"
+      },
+      "ownership": {
+        "evidence": "Supplemental resolution records $448,398.29 of member and equity capital accounts but explicitly defers final units and ownership percentages until premium conversion and cap-table completion",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "real_estate_equity",
+        "address": "804 S Quitman St, Denver, CO 80219",
+        "ownershipInterestPct": 100
+      },
+      "asa": {
+        "assetName": "fre.market 804 S Quitman",
+        "unitName": "804QUIT",
+        "decimals": 6,
+        "economicTotal": null,
+        "assetUrl": "https://fre.market/assets/804-south-quitman"
+      }
+    },
+    {
+      "slug": "one-coolwood-dr",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Resolve the unrelated-property sentence in the 2025 organizational resolution",
+        "Approve a new economic token count instead of copying the legacy one-billion-unit cap",
+        "Confirm the destination wallet for the documented sole-member allocation",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [
+        2021905123
+      ],
+      "organization": {
+        "type": "dao_llc",
+        "legalName": "Berry LFTY0410 DAO LLC",
+        "evidence": "Executed 2025 operating agreement and sole-member organizational resolution; the unrelated-property sentence is flagged and is not treated as title evidence"
+      },
+      "ownership": {
+        "evidence": "Organizational resolution records a 100% sole-member interest",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "real_estate_equity",
+        "address": "1 Coolwood Dr, Little Rock, AR 72202",
+        "ownershipInterestPct": 100
+      },
+      "asa": {
+        "assetName": "fre.market 1 Coolwood Dr",
+        "unitName": "COOLWOOD",
+        "decimals": 6,
+        "economicTotal": null,
+        "assetUrl": "https://fre.market/assets/one-coolwood-dr"
+      }
+    },
+    {
+      "slug": "27-pillar-lane",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Verify post-foreclosure title in 27 Pillar LLC",
+        "Confirm that the documented 15/85 ownership schedule remains current",
+        "Confirm destination wallets",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [
+        1802218309
+      ],
+      "organization": {
+        "type": "llc",
+        "legalName": "27 Pillar LLC",
+        "evidence": "Formation records and executed 2026 operating agreement located"
+      },
+      "ownership": {
+        "evidence": "Organizational resolution records $1,500/15% and $8,500/85% interests and a $50 par value for future shares; post-foreclosure applicability remains under review",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "real_estate_equity",
+        "address": "27 Pillar Ln, Palm Coast, FL 32164",
+        "ownershipInterestPct": 100
+      },
+      "asa": {
+        "assetName": "fre.market 27 Pillar Ln",
+        "unitName": "PILLAR27",
+        "decimals": 6,
+        "economicTotal": "200",
+        "assetUrl": "https://fre.market/assets/27-pillar-lane"
+      }
+    },
+    {
+      "slug": "ecsolar-110-north-saddle",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Reconfirm the 1,920/80 backing allocation against current records",
+        "Verify the legal project issuer",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [
+        3492895002
+      ],
+      "organization": {
+        "type": "project_entity",
+        "legalName": null,
+        "evidence": "Legacy ECSOLAR ASA and EARLCo portfolio record located"
+      },
+      "ownership": {
+        "evidence": "Legacy issuance records describe 2,000 whole shares; current allocation remains under review",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "renewable_energy",
+        "address": "110 N Saddle Dr, Idaho Springs, CO 80452",
+        "ownershipInterestPct": 100
+      },
+      "asa": {
+        "assetName": "fre.market ECSolar",
+        "unitName": "ECSOLAR",
+        "decimals": 6,
+        "economicTotal": "2000",
+        "assetUrl": "https://fre.market/assets/ecsolar-110-north-saddle"
+      },
+      "listingMedia": {
+        "imageUrl": "/assets/ecsolar/ecsolar-array.webp",
+        "source": "ECO Systems LLC Solar media archive"
+      }
+    },
+    {
+      "slug": "lunadome-limited-partnership",
+      "issuance": "new",
+      "reviewStatus": "pending",
+      "reviewBlockers": [
+        "Complete existing-ASA search",
+        "Locate and review the limited partnership agreement",
+        "Define a supply representing only the 5.207% stake",
+        "Approve public metadata URL"
+      ],
+      "legacyAssetIds": [],
+      "organization": {
+        "type": "limited_partnership",
+        "legalName": null,
+        "evidence": null
+      },
+      "ownership": {
+        "evidence": "Operator states a 5.207% non-governable limited partnership stake; documentary review pending",
+        "allocations": []
+      },
+      "instrument": {
+        "assetClass": "limited_partnership_interest",
+        "address": "110 N Saddle Dr, Idaho Springs, CO 80452",
+        "ownershipInterestPct": 5.207,
+        "governanceSystem": "none",
+        "governanceReason": "The listing represents a non-governable limited partnership interest."
+      },
+      "asa": {
+        "assetName": "fre.market LunaDome LP",
+        "unitName": "LUNADOME",
+        "decimals": 6,
+        "economicTotal": null,
+        "assetUrl": "https://fre.market/assets/lunadome-limited-partnership"
+      },
+      "listingMedia": {
+        "imageUrl": "/assets/lunadome/dome-day-drone.webp",
+        "source": "lunadome.com"
+      }
+    }
+  ]
+}

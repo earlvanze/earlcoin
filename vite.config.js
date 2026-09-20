@@ -199,6 +199,22 @@ export default defineConfig({
 	server: {
 		cors: true,
 		proxy: {
+			'/api/fre-market-marketplace': {
+				target: 'https://api.lofty.ai',
+				rewrite: () => '/prod/properties/v2/marketplace',
+				changeOrigin: true,
+				secure: true,
+			},
+			'/api/fre-market-lp': {
+				target: 'https://lp.lofty.ai',
+				rewrite: () => '/prod/liquidity/v1/marketplace',
+				changeOrigin: true,
+				secure: true,
+				headers: {
+					'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36',
+					Accept: 'application/json',
+				},
+			},
 			'/api/lofty.php': {
 				target: 'https://www.loftyassist.com',
 				rewrite: () => '/api/properties',

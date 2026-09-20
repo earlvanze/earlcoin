@@ -12,7 +12,8 @@ import fs from 'fs';
 const ALGOD_URL = 'https://mainnet-api.4160.nodely.dev';
 const APP_ID = 3518922796;
 const APP_ADDR = 'KTUJPZFBZEU4FLEXORCUEUFQJ5XQDVKPUW3G75SWWZYHAGBA75JYUS4XNI';
-const LOFTY_API = 'https://www.loftyassist.com/api/properties';
+const LOFTY_API = process.env.LP_MARKETPLACE_API || 'https://lp.lofty.ai/prod/liquidity/v1/marketplace';
+const MARKETPLACE_API = 'https://api.lofty.ai/prod/properties/v2/marketplace';
 const INDEXER = 'https://mainnet-idx.4160.nodely.dev';
 
 const DAO_WALLETS = [
@@ -33,29 +34,36 @@ async function main() {
   console.log('App ID:', APP_ID);
   const appAddr = APP_ADDR;
 
-  // Step 1: Build Lofty ASA → LP contract map from LoftyAssist API
-  console.log('\nFetching LoftyAssist API...');
-  const res = await fetch(LOFTY_API);
-  const items = await res.json();
+  // Step 1: Build a current fractional ASA → LP contract map. The direct
+  // marketplace assetId is authoritative; legacy aliases are never registered.
+  console.log('\nFetching current marketplace and LP data...');
+  const [res, marketplaceRes] = await Promise.all([fetch(LOFTY_API), fetch(MARKETPLACE_API)]);
+  if (!res.ok || !marketplaceRes.ok) throw new Error('Current marketplace data unavailable; refusing to register');
+  const lpPayload = await res.json();
+  const marketplacePayload = await marketplaceRes.json();
+  const currentIds = new Set((marketplacePayload?.data?.properties || [])
+    .filter((p) => Number.isSafeInteger(Number(p.assetId)) && Number(p.assetDecimals) > 0)
+    .map((p) => Number(p.assetId)));
+  if (!currentIds.size) throw new Error('No canonical fractional ASAs returned; refusing to register');
+  const items = lpPayload?.data?.pools || [];
 
   const loftyMap = new Map();
   for (const item of items) {
     const p = item?.property;
-    const lp = item?.liquidityPool;
+    const lp = item;
     if (!p) continue;
     const contracts = lp?.apps?.contracts;
     const adminAppId = contracts?.admin;
     const lpInterfaceAppId = contracts?.lpInterface;
     if (!adminAppId || !lpInterfaceAppId) continue;
 
-    for (const asaId of [p.assetId, p.newAssetId]) {
-      if (asaId) {
-        loftyMap.set(asaId, {
-          address: p.address || 'Unknown',
-          adminAppId,
-          lpInterfaceAppId,
-        });
-      }
+    const asaId = Number(p.assetId);
+    if (currentIds.has(asaId)) {
+      loftyMap.set(asaId, {
+        address: p.address || p.address_line1 || 'Unknown',
+        adminAppId,
+        lpInterfaceAppId,
+      });
     }
   }
   console.log('Lofty ASAs with LP data:', loftyMap.size);

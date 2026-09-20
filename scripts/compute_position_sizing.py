@@ -28,10 +28,12 @@ import sys
 
 import requests
 
-SUPABASE_URL = os.environ.get('EARLCOIN_SUPABASE_URL', 'https://aeaufjjeimtkiixdmrtq.supabase.co')
-SERVICE_ROLE_KEY = os.environ.get('PROJECT_SECRET_KEY') or os.environ.get('EARLCOIN_SUPABASE_SERVICE_ROLE_KEY')
+SUPABASE_URL = os.environ.get('FRE_MARKET_SUPABASE_URL')
+SERVICE_ROLE_KEY = os.environ.get('FRE_MARKET_SUPABASE_SERVICE_ROLE_KEY') or os.environ.get('PROJECT_SECRET_KEY')
+if not SUPABASE_URL:
+    raise RuntimeError('Missing FRE_MARKET_SUPABASE_URL')
 if not SERVICE_ROLE_KEY:
-    raise RuntimeError('Missing PROJECT_SECRET_KEY or EARLCOIN_SUPABASE_SERVICE_ROLE_KEY')
+    raise RuntimeError('Missing FRE_MARKET_SUPABASE_SERVICE_ROLE_KEY or PROJECT_SECRET_KEY')
 
 DEPLOYABLE_CAPITAL = float(os.environ.get('TREASURY_DEPLOYABLE_CAPITAL', '5000'))
 MAX_POSITION_PCT = float(os.environ.get('MAX_POSITION_PCT', '0.05'))  # 5% cap

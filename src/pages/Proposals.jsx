@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
 import PageTitle from '@/components/PageTitle';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription, CardFooter } from '@/components/ui/card';
@@ -10,6 +10,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/contexts/SupabaseAuthContext';
 import { useToast } from '@/components/ui/use-toast';
 import { supabase } from '@/lib/customSupabaseClient';
+import { fetchMarketplaceProperties, getMarketplaceOrganizationLabel } from '@/lib/loftyDeals';
 import { Loader2, Users, TrendingUp, Shield, DollarSign, FileText, Clock, CheckCircle2, XCircle, Hand, Vote } from 'lucide-react';
 
 const containerVariants = {
@@ -37,9 +38,11 @@ const Proposals = () => {
   const [votes, setVotes] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [listingsById, setListingsById] = useState({});
+  const [organizationFilter, setOrganizationFilter] = useState('all');
   const { session, user } = useAuth();
   const { toast } = useToast();
-  const navigate = useNavigate();
+  const { proposalId } = useParams();
 
   useEffect(() => {
     fetchProposals();
@@ -49,23 +52,27 @@ const Proposals = () => {
     try {
       setLoading(true);
       
-      // Fetch proposals with author info
-      const { data: proposalsData, error: proposalsError } = await supabase
-        .from('proposals')
-        .select(`
-          *,
-          author:profiles!author_id(username, avatar_url)
-        `)
-        .order('created_at', { ascending: false });
+      const [catalog, proposalResult] = await Promise.all([
+        fetchMarketplaceProperties(),
+        supabase
+          .from('proposals')
+          .select(`
+            *,
+            author:profiles!author_id(username, avatar_url)
+          `)
+          .order('created_at', { ascending: false }),
+      ]);
+      const { data: proposalsData, error: proposalsError } = proposalResult;
 
       if (proposalsError) throw proposalsError;
 
+      setListingsById(Object.fromEntries(catalog.map((listing) => [listing.listingId, listing])));
+
       // Fetch all votes for these proposals
       const proposalIds = proposalsData.map(p => p.id);
-      const { data: votesData, error: votesError } = await supabase
-        .from('votes')
-        .select('proposal_id, ranked_choices')
-        .in('proposal_id', proposalIds);
+      const { data: votesData, error: votesError } = proposalIds.length
+        ? await supabase.from('votes').select('proposal_id, ranked_choices').in('proposal_id', proposalIds)
+        : { data: [], error: null };
 
       if (votesError) throw votesError;
 
@@ -167,12 +174,25 @@ const Proposals = () => {
   };
 
   const filterByStatus = (statusFilter) => {
-    if (statusFilter === 'all') return proposals;
-    if (statusFilter === 'needs-second') return proposals.filter(p => p.status === 'draft');
-    if (statusFilter === 'active') return proposals.filter(p => p.status === 'voting' || p.status === 'active' || p.status === 'seconded');
-    if (statusFilter === 'closed') return proposals.filter(p => p.status === 'passed' || p.status === 'failed' || p.status === 'closed');
-    return proposals;
+    if (statusFilter === 'all') return organizationProposals;
+    if (statusFilter === 'needs-second') return organizationProposals.filter(p => p.status === 'draft');
+    if (statusFilter === 'active') return organizationProposals.filter(p => p.status === 'voting' || p.status === 'active' || p.status === 'seconded');
+    if (statusFilter === 'closed') return organizationProposals.filter(p => p.status === 'passed' || p.status === 'failed' || p.status === 'closed');
+    return organizationProposals;
   };
+
+  const organizations = [...new Map(Object.values(listingsById).map((listing) => [
+    listing.organizationId,
+    getMarketplaceOrganizationLabel(listing),
+  ])).entries()];
+
+  const organizationProposals = organizationFilter === 'all'
+    ? proposals
+    : proposals.filter((proposal) => listingsById[proposal.listing_id]?.organizationId === organizationFilter);
+
+  const displayedProposals = proposalId
+    ? proposals.filter((proposal) => proposal.id === proposalId)
+    : organizationProposals;
 
   if (loading) {
     return (
@@ -196,6 +216,7 @@ const Proposals = () => {
     const expired = isExpired(proposal);
     const status = statusConfig[proposal.status] || statusConfig.draft;
     const StatusIcon = status.icon;
+    const listing = listingsById[proposal.listing_id];
 
     return (
       <motion.div key={proposal.id} variants={itemVariants}>
@@ -211,10 +232,12 @@ const Proposals = () => {
                   <span>Proposed by {proposal.author?.username || 'anonymous'}</span>
                   <span>•</span>
                   <span>{new Date(proposal.created_at).toLocaleDateString()}</span>
-                  {proposal.property_id && (
+                  {listing && (
                     <>
                       <span>•</span>
-                      <Badge variant="outline" className="text-xs">Property: {proposal.property_id}</Badge>
+                      <Badge variant="outline" className="text-xs">
+                        {getMarketplaceOrganizationLabel(listing)} · ASA {listing.assetId}
+                      </Badge>
                     </>
                   )}
                 </CardDescription>
@@ -226,7 +249,7 @@ const Proposals = () => {
             </div>
           </CardHeader>
           <CardContent>
-            <p className="text-sm text-muted-foreground mb-4 line-clamp-3">{proposal.description}</p>
+            <p className={`text-sm text-muted-foreground mb-4 ${proposalId ? 'whitespace-pre-wrap' : 'line-clamp-3'}`}>{proposal.description}</p>
             
             {/* Show voting options if voting is active or closed */}
             {(proposal.status === 'voting' || proposal.status === 'active' || proposal.status === 'passed' || proposal.status === 'failed' || proposal.status === 'closed') && proposal.options && (
@@ -295,11 +318,11 @@ const Proposals = () => {
                   <Vote className="h-4 w-4 mr-1" /> Start Voting
                 </Button>
               )}
-              <Button variant="outline" size="sm" asChild>
-                <Link to={`/proposals/${proposal.id}`}>
-                  {canVote(proposal) ? 'View & Vote' : 'View Details'}
-                </Link>
-              </Button>
+              {!proposalId && (
+                <Button variant="outline" size="sm" asChild>
+                  <Link to={`/proposals/${proposal.id}`}>View proposal</Link>
+                </Button>
+              )}
             </div>
           </CardFooter>
         </Card>
@@ -310,7 +333,11 @@ const Proposals = () => {
   return (
     <motion.div initial="hidden" animate="visible" variants={containerVariants}>
       <div className="flex justify-between items-center mb-6">
-        <PageTitle title="DAO Proposals" description="Vote on the future of EarlCoin DAO using Robert's Rules of Order." />
+        <PageTitle
+          title={proposalId ? 'DAO Proposal' : 'DAO Proposals'}
+          description="Participate in marketplace governance using Robert's Rules of Order."
+        />
+        {proposalId && <Button variant="outline" asChild><Link to="/proposals">Back to proposals</Link></Button>}
         {session && (
           <Button asChild>
             <Link to="/proposals/new">New Proposal</Link>
@@ -318,9 +345,29 @@ const Proposals = () => {
         )}
       </div>
 
-      <Tabs defaultValue="all" className="mb-6">
+      {proposalId ? (
+        <div className="grid gap-6">
+          {displayedProposals.length > 0
+            ? displayedProposals.map(renderProposalCard)
+            : <Card className="p-8 text-center"><p className="text-muted-foreground">Proposal not found.</p></Card>}
+        </div>
+      ) : <Tabs defaultValue="all" className="mb-6">
+        {organizations.length > 1 && (
+          <div className="mb-4 max-w-xl">
+            <label htmlFor="organizationFilter" className="mb-2 block text-sm font-medium">Governance body</label>
+            <select
+              id="organizationFilter"
+              value={organizationFilter}
+              onChange={(event) => setOrganizationFilter(event.target.value)}
+              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+            >
+              <option value="all">All governance bodies</option>
+              {organizations.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
+            </select>
+          </div>
+        )}
         <TabsList className="grid w-full grid-cols-4 max-w-lg">
-          <TabsTrigger value="all">All ({proposals.length})</TabsTrigger>
+          <TabsTrigger value="all">All ({displayedProposals.length})</TabsTrigger>
           <TabsTrigger value="needs-second">
             Needs Second ({filterByStatus('needs-second').length})
           </TabsTrigger>
@@ -333,7 +380,7 @@ const Proposals = () => {
         </TabsList>
 
         <TabsContent value="all">
-          {proposals.length === 0 ? (
+          {displayedProposals.length === 0 ? (
             <Card className="p-8 text-center">
               <FileText className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
               <h3 className="text-lg font-medium mb-2">No Proposals Yet</h3>
@@ -346,7 +393,7 @@ const Proposals = () => {
             </Card>
           ) : (
             <div className="grid gap-6">
-              {proposals.map(renderProposalCard)}
+              {displayedProposals.map(renderProposalCard)}
             </div>
           )}
         </TabsContent>
@@ -389,7 +436,7 @@ const Proposals = () => {
             )}
           </div>
         </TabsContent>
-      </Tabs>
+      </Tabs>}
     </motion.div>
   );
 };

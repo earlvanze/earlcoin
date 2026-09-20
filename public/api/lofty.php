@@ -1,5 +1,5 @@
 <?php
-// CORS proxy for Lofty APIs used by the EarlCoin frontend.
+// CORS proxy for public market data used by the fre.market frontend.
 header('Content-Type: application/json');
 header('Access-Control-Allow-Origin: *');
 header('Access-Control-Allow-Methods: GET, OPTIONS');

@@ -50,8 +50,12 @@ DROP POLICY IF EXISTS "service_role_nav" ON lofty_nav_data;
 DROP POLICY IF EXISTS "service_role_alpha" ON lofty_alpha_opportunities;
 DROP POLICY IF EXISTS "anon_read_nav" ON lofty_nav_data;
 DROP POLICY IF EXISTS "anon_read_alpha" ON lofty_alpha_opportunities;
-CREATE POLICY "service_role_nav" ON lofty_nav_data FOR ALL USING (true);
-CREATE POLICY "service_role_alpha" ON lofty_alpha_opportunities FOR ALL USING (true);
+CREATE POLICY "service_role_nav" ON lofty_nav_data FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY "service_role_alpha" ON lofty_alpha_opportunities FOR ALL TO service_role USING (true) WITH CHECK (true);
 -- Allow anonymous read (for frontend)
 CREATE POLICY "anon_read_nav" ON lofty_nav_data FOR SELECT USING (true);
 CREATE POLICY "anon_read_alpha" ON lofty_alpha_opportunities FOR SELECT USING (true);
+REVOKE ALL ON lofty_nav_data FROM anon, authenticated;
+REVOKE ALL ON lofty_alpha_opportunities FROM anon, authenticated;
+GRANT SELECT ON lofty_nav_data TO anon, authenticated;
+GRANT SELECT ON lofty_alpha_opportunities TO anon, authenticated;

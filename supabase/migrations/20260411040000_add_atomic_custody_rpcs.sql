@@ -8,10 +8,15 @@ create or replace function public.debit_custody_balance(
 returns json
 language plpgsql
 security definer
+set search_path = ''
 as $$
 declare
   result record;
 begin
+  if p_amount <= 0 then
+    raise exception 'debit amount must be positive';
+  end if;
+
   update public.custody_balances
   set available_base_units = available_base_units - p_amount,
       updated_at = now()
@@ -37,11 +42,28 @@ create or replace function public.credit_custody_balance(
 returns void
 language plpgsql
 security definer
+set search_path = ''
 as $$
 begin
+  if p_amount <= 0 then
+    raise exception 'credit amount must be positive';
+  end if;
+
   update public.custody_balances
   set available_base_units = available_base_units + p_amount,
       updated_at = now()
   where id = p_balance_id;
 end;
 $$;
+
+-- SECURITY DEFINER functions are executable by PUBLIC unless explicitly
+-- revoked. Only trusted edge functions using the service role may move the
+-- off-chain custody ledger.
+revoke all on function public.debit_custody_balance(uuid, bigint, bigint)
+  from public, anon, authenticated;
+revoke all on function public.credit_custody_balance(uuid, bigint)
+  from public, anon, authenticated;
+grant execute on function public.debit_custody_balance(uuid, bigint, bigint)
+  to service_role;
+grant execute on function public.credit_custody_balance(uuid, bigint)
+  to service_role;

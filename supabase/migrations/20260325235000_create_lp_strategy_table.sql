@@ -16,10 +16,12 @@ CREATE TABLE IF NOT EXISTS lofty_lp_strategy (
 -- Enable RLS
 ALTER TABLE lofty_lp_strategy ENABLE ROW LEVEL SECURITY;
 -- Anon read access
-CREATE POLICY "anon_read_lp_strategy" ON lofty_lp_strategy
-    FOR SELECT TO anon USING (true);
+CREATE POLICY "market_read_lp_strategy" ON lofty_lp_strategy
+    FOR SELECT TO anon, authenticated USING (true);
 -- Service role full access
 CREATE POLICY "service_role_lp_strategy" ON lofty_lp_strategy
     FOR ALL TO service_role USING (true) WITH CHECK (true);
+REVOKE ALL ON lofty_lp_strategy FROM anon, authenticated;
+GRANT SELECT ON lofty_lp_strategy TO anon, authenticated;
 -- Index for queries
 CREATE INDEX IF NOT EXISTS idx_lp_strategy_type ON lofty_lp_strategy(strategy_type);

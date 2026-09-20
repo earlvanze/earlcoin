@@ -132,15 +132,15 @@ Deno.serve(async (req) => {
       return jsonResponse(500, { error: profileErr.message ?? "Profile lookup failed", requestId });
     }
 
-    // Verification: either Stripe KYC verified OR holds EARL tokens OR internal call from webhook
+    // Verification: Stripe KYC, an eligible existing DAO membership token, or an internal webhook call.
     const hasEarlTokens = await checkEarlOwnership(walletAddress);
     const isVerified = isInternal || !!profile?.kyc_verified || hasEarlTokens;
 
     if (!isVerified) {
-      return jsonResponse(403, { error: "Verification required — purchase an EARL token or complete KYC", requestId });
+      return jsonResponse(403, { error: "Verification required — hold an eligible DAO membership token or complete KYC", requestId });
     }
 
-    // Auto-set kyc_verified if holding EARL tokens but not yet flagged
+    // Preserve compatibility with existing DAO membership tokens.
     if (hasEarlTokens && !profile?.kyc_verified) {
       await supabase
         .from("profiles")
@@ -196,7 +196,7 @@ Deno.serve(async (req) => {
     const algodClient = new algosdk.Algodv2("", ALGOD_URL, "");
     const params = await algodClient.getTransactionParams().do();
 
-    const assetName = `EarlCoin Verification #${userId.slice(0, 6)}`;
+    const assetName = `fre.market Verification #${userId.slice(0, 6)}`;
     const existingAssetId = await findExistingVnftAsset(adminAddress, assetName);
     if (existingAssetId) {
       await supabase
@@ -218,7 +218,7 @@ Deno.serve(async (req) => {
       decimals: 0,
       unitName: "VNFT",
       assetName,
-      assetURL: "https://earlco.in/nft/verified",
+      assetURL: "https://fre.market/verification",
       defaultFrozen: false,
       manager: adminAddress,
       reserve: adminAddress,

@@ -5,7 +5,7 @@ import { useToast } from '@/components/ui/use-toast';
 
 const AuthContext = createContext(undefined);
 
-const AUTH_REDIRECT_KEY = 'earlcoin.auth.redirect';
+const AUTH_REDIRECT_KEY = 'fre-market.auth.redirect';
 
 const normalizeRedirectPath = (value) => {
   if (typeof value !== 'string' || !value.startsWith('/') || value.startsWith('//')) return '/';
@@ -141,7 +141,7 @@ export const AuthProvider = ({ children }) => {
 
     storeAuthRedirect(redirectPath);
 
-    const statement = 'Sign in to EARLCoin DAO';
+    const statement = 'Sign in to fre.market';
     const payload = wallet ? { chain, wallet, statement } : { chain, statement };
     const { data, error } = await supabase.auth.signInWithWeb3(payload);
 

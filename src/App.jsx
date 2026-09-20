@@ -1,19 +1,21 @@
 
 import React from 'react';
-    import { Routes, Route, useLocation } from 'react-router-dom';
+    import { Navigate, Routes, Route, useLocation } from 'react-router-dom';
     import { AnimatePresence } from 'framer-motion';
     import Layout from '@/components/Layout';
     import Dashboard from '@/pages/Dashboard';
     import Proposals from '@/pages/Proposals';
     import CreateProposal from '@/pages/CreateProposal';
     import Portfolio from '@/pages/Portfolio';
-    import Trade from '@/pages/Trade';
     import Delegate from '@/pages/Delegate';
     import Notifications from '@/pages/Notifications';
     import Verification from '@/pages/Verification';
     import VerificationComplete from '@/pages/VerificationComplete';
     import LoftyDeals from '@/pages/LoftyDeals';
-import LoftySwap from '@/pages/LoftySwap';
+    import Marketplace from '@/pages/Marketplace';
+    import FractionalTrade from '@/pages/FractionalTrade';
+    import MarketplaceListing from '@/pages/MarketplaceListing';
+    import Diligence from '@/pages/Diligence';
     import Login from '@/pages/Login';
     import Signup from '@/pages/Signup';
     import Profile from '@/pages/Profile';
@@ -33,17 +35,24 @@ import LoftySwap from '@/pages/LoftySwap';
             <Layout>
               <AnimatePresence mode="wait">
                 <Routes location={location} key={location.pathname}>
-                  <Route index element={<Dashboard />} />
+                  <Route index element={<Marketplace />} />
+                  <Route path="/dashboard" element={<Dashboard />} />
                   <Route path="/proposals" element={<Proposals />} />
+                  <Route path="/proposals/:proposalId" element={<Proposals />} />
                   <Route path="/proposals/new" element={<ProtectedRoute><CreateProposal /></ProtectedRoute>} />
                   <Route path="/portfolio" element={<Portfolio />} />
-                  <Route path="/trade" element={<Trade />} />
+                  <Route path="/trade" element={<FractionalTrade />} />
                   <Route path="/delegate" element={<Delegate />} />
                   <Route path="/notifications" element={<ProtectedRoute><Notifications /></ProtectedRoute>} />
                   <Route path="/verification" element={<ProtectedRoute><Verification /></ProtectedRoute>} />
                   <Route path="/verification-complete" element={<ProtectedRoute><VerificationComplete /></ProtectedRoute>} />
-                  <Route path="/lofty-deals" element={<LoftyDeals />} />
-                  <Route path="/lofty-swap" element={<LoftySwap />} />
+                  <Route path="/marketplace" element={<Marketplace />} />
+                  <Route path="/marketplace/:assetId" element={<MarketplaceListing />} />
+                  <Route path="/diligence/:assetId" element={<Diligence />} />
+                  <Route path="/research" element={<LoftyDeals />} />
+                  <Route path="/lofty-deals" element={<Navigate to="/research" replace />} />
+                  <Route path="/marketplace/trade" element={<FractionalTrade />} />
+                  <Route path="/lofty-swap" element={<Navigate to="/trade" replace />} />
                   <Route path="/login" element={<PublicOnlyRoute><Login /></PublicOnlyRoute>} />
                   <Route path="/signup" element={<PublicOnlyRoute><Signup /></PublicOnlyRoute>} />
                   <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />

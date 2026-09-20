@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import algosdk from 'algosdk';
 import { motion } from 'framer-motion';
+import { useSearchParams } from 'react-router-dom';
 import PageTitle from '@/components/PageTitle';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -36,26 +37,6 @@ const formatCurrency = (v, d = 2) =>
     maximumFractionDigits: d,
   }).format(Number(v || 0));
 
-const LOFTY_CREATORS = new Set([
-  'GQ46SBJ6Y5CJHJXLPTDBTHFJYEBI4LHPL5MOPCG5B6C4ONOG2RJHTM6VE',
-  'LOFTYYD7TVIGMHGLUJLSJPHMQ7WCEIYSVDPSXPWOHXCYHOB3Y5BSBD57VU',
-  'LOFTYRITC3QUX6TVQBGT3BARKWAZDEB2TTJWYQMH6YITKNH7IOMWRLC7SA',
-]);
-
-const LOFTY_UNIT_PREFIXES = ['LFTY'];
-const LOFTY_NAME_PATTERNS = [/\bLOFTY\b/i, /LOFTY\s+(PROPERTY|AI|TOKEN)/i];
-
-function isLikelyLoftyToken(holding) {
-  if (!holding) return false;
-  const unitName = (holding.unitName || '').toUpperCase();
-  const name = holding.name || '';
-  return Boolean(
-    holding.isLoftyCreator
-    || LOFTY_UNIT_PREFIXES.some(p => unitName.startsWith(p))
-    || LOFTY_NAME_PATTERNS.some((pattern) => pattern.test(name))
-  );
-}
-
 function isLpToken(unitName, name) {
   const u = (unitName || '').toUpperCase();
   const n = (name || '').toUpperCase();
@@ -70,10 +51,8 @@ async function fetchLoftyHoldings(walletAddress) {
   const assets = (data.account?.assets || data.assets || []).filter((a) => Number(a.amount) > 0);
   if (assets.length === 0) return [];
 
-  // Batch asset lookups — use account response which already includes creator info
-  // for assets created by the account holder. For Lofty tokens, we need to check
-  // if each asset's creator is in LOFTY_CREATORS.
-  // Strategy: fetch all assets in parallel (max 10 concurrent) and filter by creator.
+  // Fetch display metadata in bounded batches. Eligibility is decided later by
+  // the current marketplace assetId allowlist, never by token name or creator.
   const batchSize = 10;
   const holdings = [];
   for (let i = 0; i < assets.length; i += batchSize) {
@@ -85,9 +64,6 @@ async function fetchLoftyHoldings(walletAddress) {
           if (!assetRes.ok) return null;
           const assetData = await assetRes.json();
           const params = assetData?.asset?.params || {};
-          const isLoftyCreator = LOFTY_CREATORS.has(params.creator || '');
-          const unitName = (params['unit-name'] || '').toUpperCase();
-          const isLoftyUnit = LOFTY_UNIT_PREFIXES.some(p => unitName.startsWith(p));
           return {
             assetId: asset['asset-id'],
             amount: asset.amount,
@@ -96,8 +72,6 @@ async function fetchLoftyHoldings(walletAddress) {
             unitName: params['unit-name'] || '',
             defaultFrozen: asset['is-frozen'] ?? params['default-frozen'] ?? false,
             total: params.total || 0,
-            isLoftyCreator,
-            isLoftyUnit,
           };
         } catch { return null; }
       })
@@ -121,12 +95,13 @@ const getLoftyContractId = (liquidityPool, key) => (
 
 async function fetchLoftyAssistProperties() {
   try {
-    const items = await fetchLoftyPropertyItems({ includeAssistFallback: true });
+    const items = await fetchLoftyPropertyItems();
     const map = {};
     for (const item of items) {
       const p = item?.property || {};
       const lp = item?.liquidityPool || {};
       const entry = {
+        assetId: Number(p.assetId),
         address: p.address || 'Unknown',
         city: p.market || p.city || '',
         state: p.state || '',
@@ -134,15 +109,12 @@ async function fetchLoftyAssistProperties() {
         listingStatus: p.listingStatus || null,
         assetName: p.assetName || null,
         assetUnit: p.assetUnit || null,
-        // LP interface app ID for DODO PMM on-chain pricing. Direct Lofty data is primary;
-        // LoftyAssist fallback enriches these contracts when direct payload does not include them.
+        // LP interface app ID for DODO PMM on-chain pricing.
         lpInterfaceAppId: getLoftyContractId(lp, 'lpInterface'),
         // Admin app ID stores oracle + k params
         adminAppId: getLoftyContractId(lp, 'admin')
       };
-      for (const id of [p.assetId, p.newAssetId, p.legacyAssetId, p.migratedAssetId, ...(Array.isArray(p.assetIds) ? p.assetIds : [])]) {
-        if (id !== null && id !== undefined && id !== '') map[Number(id)] = entry;
-      }
+      if (Number.isSafeInteger(Number(p.assetId)) && Number(p.assetId) > 0) map[Number(p.assetId)] = entry;
     }
     return map;
   } catch (error) {
@@ -259,6 +231,7 @@ const HoldingRow = ({ holding, selected, onToggle, disabled, reason, lpPrice, pr
 };
 
 const LoftySwap = () => {
+  const [searchParams] = useSearchParams();
   const { toast } = useToast();
   const { user } = useAuth();
   const { isConnected, accountAddress, handleConnect, peraWallet, kycVerified } = useAppContext();
@@ -295,17 +268,10 @@ const LoftySwap = () => {
         // SECURITY #1: Filter out LP pool tokens
         let filtered = rawHoldings.filter(h => !isLpToken(h.unitName, h.name));
 
-        // Include both the explicit LoftyAssist migration allowlist and on-chain Lofty
-        // metadata. The allowlist can lag migrated/legacy wallet holdings, but creator/unit
-        // metadata comes from the Algorand asset itself and should not be hidden.
-        const allowlisted = Object.keys(meta).length > 0 ? filtered.filter(h => meta[h.assetId]) : [];
-        const metadataFiltered = filtered.filter(h => isLikelyLoftyToken(h));
-        const seen = new Set();
-        filtered = [...allowlisted, ...metadataFiltered].filter((h) => {
-          if (seen.has(h.assetId)) return false;
-          seen.add(h.assetId);
-          return true;
-        });
+        // Fail closed against the live marketplace's canonical assetId values.
+        // Legacy IDs, lineage aliases, and metadata guesses never reach selection.
+        const allowlisted = filtered.filter(h => meta[h.assetId]);
+        filtered = allowlisted;
         const rejected = rawHoldings.filter(h => !isLpToken(h.unitName, h.name)).filter(h => !filtered.some(f => f.assetId === h.assetId));
         const networkDebug = { NETWORK: import.meta.env.VITE_NETWORK, indexerUrl: import.meta.env.VITE_INDEXER_URL || INDEXER_BASE, algodUrl: import.meta.env.VITE_ALGOD_URL };
         const holdingsDebug = {
@@ -313,7 +279,7 @@ const LoftySwap = () => {
           raw: rawHoldings.length,
           nonLp: rawHoldings.filter(h => !isLpToken(h.unitName, h.name)).length,
           allowlisted: allowlisted.length,
-          metadata: metadataFiltered.length,
+          canonicalMarketplaceAssets: Object.keys(meta).length,
           final: filtered.length,
           rejectedIds: rejected.map(h => h.assetId),
           rejectedUnits: rejected.map(h => h.unitName),
@@ -397,6 +363,13 @@ const LoftySwap = () => {
     });
   }, [holdings, lpPrices, propertyMap, appId, appOptedInAsas]);
 
+  useEffect(() => {
+    const requestedAssetId = Number(searchParams.get('assetId'));
+    if (!Number.isSafeInteger(requestedAssetId) || requestedAssetId <= 0) return;
+    const requested = holdingsWithStatus.find((holding) => holding.assetId === requestedAssetId && !holding.disabled);
+    if (requested && propertyMap[requestedAssetId]) setSelectedIds(new Set([requestedAssetId]));
+  }, [holdingsWithStatus, propertyMap, searchParams]);
+
   const filteredHoldings = useMemo(() => {
     if (!searchFilter.trim()) return holdingsWithStatus;
     const q = searchFilter.toLowerCase();
@@ -431,6 +404,7 @@ const LoftySwap = () => {
   }, [holdingsWithStatus, selectedIds]);
 
   const hasOnChainCredential = !!registryStatus?.active;
+  const isContractMode = appId && appId > 0;
   const estimatedEarlMicro = Math.ceil(totalEarl * 10 ** EARL_DECIMALS);
   const hasSufficientAppEarl = !isContractMode || appEarlBalance >= estimatedEarlMicro;
   const canSwap = selectedHoldings.length > 0 && totalEarl > 0 && !submitting && kycVerified && hasOnChainCredential && hasSufficientAppEarl;
@@ -448,10 +422,10 @@ const LoftySwap = () => {
     if (!kycVerified) { toast({ variant: 'destructive', title: 'KYC required' }); return; }
     if (registryGateEnabled && !registryStatus?.active) {
       const description = !registryStatus?.optedIn
-        ? 'Your wallet must opt into the EarlCoin KYC registry before it can be verified on-chain.'
+        ? 'Your wallet must opt into the marketplace KYC registry before it can be verified on-chain.'
         : registryStatus?.blocked
-          ? 'This wallet is blocked in the EarlCoin KYC registry.'
-          : 'This wallet is not active in the EarlCoin KYC registry yet.';
+          ? 'This wallet is blocked in the marketplace KYC registry.'
+          : 'This wallet is not active in the marketplace KYC registry yet.';
       toast({ variant: 'destructive', title: 'On-chain verification required', description });
       return;
     }
@@ -552,11 +526,10 @@ const LoftySwap = () => {
   const noPriceCount = holdingsWithStatus.filter(h => !h.defaultFrozen && h.price <= 0).length;
   const noLpDataCount = holdingsWithStatus.filter(h => !h.defaultFrozen && h.price > 0 && h.disabled && h.reason === 'No LP data').length;
   const notReadyCount = holdingsWithStatus.filter(h => !h.defaultFrozen && h.price > 0 && h.disabled && h.reason === 'Not yet available').length;
-  const isContractMode = appId && appId > 0;
 
   return (
     <motion.div initial="hidden" animate="visible" variants={containerVariants}>
-      <PageTitle title="Lofty → EARL Swap" description="Trade your Lofty property tokens for EARL at live LP market prices" />
+      <PageTitle title="Property exchange" description="Exchange current fractional property ASAs for EARL at live LP market prices" />
 
       {isContractMode && (
         <motion.div variants={itemVariants} className="mb-4">
@@ -576,7 +549,7 @@ const LoftySwap = () => {
                   <Wallet className="h-8 w-8 text-primary" />
                   <div>
                     <h3 className="font-semibold">Connect your Algorand wallet</h3>
-                    <p className="text-sm text-muted-foreground">We'll scan for Lofty property tokens and show live LP prices.</p>
+                    <p className="text-sm text-muted-foreground">We&apos;ll match your wallet against current marketplace ASAs and show live LP prices.</p>
                   </div>
                 </div>
                 <Button onClick={handleConnect} size="lg">Connect Wallet</Button>
@@ -593,7 +566,7 @@ const LoftySwap = () => {
               <AlertTriangle className="h-5 w-5 text-yellow-400 mt-0.5" />
               <div className="flex-1">
                 <p className="font-medium">KYC and on-chain verification required</p>
-                <p className="text-sm text-muted-foreground">Complete identity verification and make sure this wallet is active in the EarlCoin KYC registry before swapping Lofty tokens for EARL.</p>
+                <p className="text-sm text-muted-foreground">Complete identity verification and make sure this wallet is active in the on-chain KYC registry before exchanging property tokens for EARL.</p>
                 {registryGateEnabled && registryStatus && !registryStatus.optedIn && (
                   <Button onClick={handleRegistryOptIn} variant="outline" size="sm" className="mt-3">Opt into KYC registry</Button>
                 )}
@@ -610,14 +583,14 @@ const LoftySwap = () => {
         <motion.div variants={itemVariants} className="mb-6">
           <Card className="border-blue-500/30 bg-blue-500/5">
             <CardContent className="py-4 text-xs space-y-1">
-              <p className="font-medium text-blue-300">LoftySwap debug</p>
+              <p className="font-medium text-blue-300">Property exchange debug</p>
               <p className="font-mono break-all">wallet: {scanDebug.accountAddress || 'none'}</p>
               <p>network: {scanDebug.NETWORK || 'mainnet'}</p>
               <p className="font-mono break-all">indexer: {scanDebug.indexerUrl || 'default'}</p>
               {scanDebug.error ? (
                 <p className="text-red-300">error: {scanDebug.error}</p>
               ) : (
-                <p>raw: {scanDebug.raw} · nonLP: {scanDebug.nonLp} · allowlisted: {scanDebug.allowlisted} · metadata: {scanDebug.metadata} · final: {scanDebug.final} · app opted: {scanDebug.appOptedInCount}</p>
+                <p>raw: {scanDebug.raw} · nonLP: {scanDebug.nonLp} · allowlisted: {scanDebug.allowlisted} · canonical: {scanDebug.canonicalMarketplaceAssets} · final: {scanDebug.final} · app opted: {scanDebug.appOptedInCount}</p>
               )}
               {registryGateEnabled && (
                 <p>registry: {scanDebug.kycRegistryAppId || 'none'} · active: {String(scanDebug.registryActive)} · app EARL: {(appEarlBalance / 10 ** EARL_DECIMALS).toLocaleString()}</p>
@@ -633,7 +606,7 @@ const LoftySwap = () => {
       {loading && (
         <motion.div variants={itemVariants} className="flex items-center justify-center py-12">
           <Loader2 className="h-8 w-8 animate-spin text-primary" />
-          <span className="ml-3 text-muted-foreground">Scanning wallet for Lofty tokens…</span>
+          <span className="ml-3 text-muted-foreground">Scanning wallet for current property ASAs…</span>
         </motion.div>
       )}
 
@@ -644,7 +617,7 @@ const LoftySwap = () => {
               <div className="flex items-center justify-between">
                 <div>
                   <CardTitle className="flex items-center gap-2">
-                    <Building2 className="h-5 w-5" /> Your Lofty Tokens ({holdingsWithStatus.length})
+                    <Building2 className="h-5 w-5" /> Your Current Property ASAs ({holdingsWithStatus.length})
                   </CardTitle>
                   <CardDescription>
                     {swappableCount} swappable
@@ -669,7 +642,7 @@ const LoftySwap = () => {
             </CardHeader>
             <CardContent className="space-y-2">
               {holdingsWithStatus.length === 0 ? (
-                <p className="text-sm text-muted-foreground text-center py-8">No swappable Lofty property tokens found in this wallet.</p>
+                <p className="text-sm text-muted-foreground text-center py-8">No current, compatible property ASAs were found in this wallet.</p>
               ) : filteredHoldings.length === 0 ? (
                 <p className="text-sm text-muted-foreground text-center py-4">No tokens match your filter.</p>
               ) : filteredHoldings.map((h) => (
@@ -702,7 +675,7 @@ const LoftySwap = () => {
               <div className="rounded-lg border border-border/60 bg-secondary/20 p-3 text-xs text-muted-foreground mb-4">
                 {isContractMode ? (
                   <>
-                    <strong>Atomic swap:</strong> Your Lofty tokens transfer to the smart contract, which computes the DODO PMM price
+                    <strong>Atomic swap:</strong> Your current property ASAs transfer to the smart contract, which computes the DODO PMM price
                     on-chain and sends EARL back in the same transaction group. No trust required.
                     Final EARL amount is determined by the on-chain PMM formula, not the estimate above.
                     {!hasSufficientAppEarl && (

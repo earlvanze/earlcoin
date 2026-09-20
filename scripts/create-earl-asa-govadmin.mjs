@@ -13,7 +13,7 @@ const ASA_CONFIG = {
   decimals: DECIMALS,
   unitName: 'EARL',
   assetName: 'EarlCoin',
-  url: 'https://app.earlco.in/trade',
+  url: 'https://fre.market/trade',
   note: 'EarlCoin main treasury asset. Minted by GOV_ADMIN and moved to Treasury custody.',
 };
 

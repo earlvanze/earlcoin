@@ -76,7 +76,7 @@ export const AppProvider = ({ children }) => {
             }
         }
 
-        // Auto-verify via EARL token ownership if not already KYC verified
+        // Existing DAO membership tokens can satisfy the inherited membership check.
         if (!nextKycVerified && accountAddress) {
             try {
                 const { data: membershipData } = await supabase.functions.invoke('check-membership', {

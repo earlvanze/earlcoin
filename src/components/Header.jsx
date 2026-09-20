@@ -22,7 +22,11 @@ import React from 'react';
       const navigate = useNavigate();
 
       return (
-        <header className="flex items-center justify-end h-16 px-4 sm:px-6 lg:px-8 bg-background/70 backdrop-blur-lg border-b border-border/20 sticky top-0 z-30">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-border/60 bg-background/90 px-4 backdrop-blur-lg sm:px-6 lg:justify-end lg:px-8">
+          <Link to="/" className="flex items-center gap-2 md:hidden" aria-label="fre.market marketplace">
+            <div aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-md bg-emerald-400 text-sm font-black text-slate-950">fr</div>
+            <span className="text-lg font-bold text-foreground">fre.market</span>
+          </Link>
           <div className="flex items-center gap-4">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>

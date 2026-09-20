@@ -84,8 +84,10 @@ export async function getKycRegistryStatus(accountAddress, appId = KYC_REGISTRY_
   }
 
   try {
-    const acct = await indexerClient.lookupAccountByID(accountAddress).do();
-    const appLocal = (acct?.account?.['apps-local-state'] || []).find((app) => app.id === appId);
+    // Algod is authoritative immediately after an opt-in or admin status write;
+    // indexer lag must not leave the trade screen showing stale KYC state.
+    const acct = await algodClient.accountInformation(accountAddress).do();
+    const appLocal = (acct?.['apps-local-state'] || []).find((app) => app.id === appId);
     if (!appLocal) {
       return { enabled: true, optedIn: false, verified: false, blocked: false, expires: 0, active: false };
     }

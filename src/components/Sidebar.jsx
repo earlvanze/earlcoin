@@ -2,17 +2,17 @@ import React, { useState } from 'react';
     import { NavLink, useNavigate } from 'react-router-dom';
     import { motion, AnimatePresence } from 'framer-motion';
     import { Button } from '@/components/ui/button';
-    import { LayoutDashboard, FileText, Briefcase, Repeat, LogIn, LogOut, ChevronsRight, HeartHandshake as Handshake, ShieldCheck, Bot } from 'lucide-react';
+    import { LayoutDashboard, FileText, Briefcase, Repeat, LogIn, LogOut, ChevronsRight, HeartHandshake as Handshake, ShieldCheck, Search } from 'lucide-react';
     import { useAuth } from '@/contexts/SupabaseAuthContext';
 
     const navItems = [
-      { to: '/', icon: LayoutDashboard, label: 'Dashboard' },
+      { to: '/', icon: Search, label: 'Marketplace' },
+      { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
       { to: '/proposals', icon: FileText, label: 'Proposals' },
       { to: '/portfolio', icon: Briefcase, label: 'Portfolio' },
-      { to: '/trade', icon: Repeat, label: 'Trade' },
+      { to: '/trade', icon: Repeat, label: 'Trade property ASAs' },
       { to: '/delegate', icon: Handshake, label: 'Delegate' },
-      { to: '/lofty-deals', icon: Bot, label: 'Lofty Deals' },
-      { to: '/lofty-swap', icon: Repeat, label: 'Lofty Swap' },
+      { to: '/research', icon: Search, label: 'Market research' },
       { to: '/verification', icon: ShieldCheck, label: 'Verification' },
     ];
 
@@ -36,8 +36,8 @@ import React, { useState } from 'react';
                     transition={{ duration: 0.3 }}
                     className="flex items-center gap-2"
                   >
-                    <img  alt="EarlCoin Logo" class="h-8 w-8" src="https://images.unsplash.com/photo-1589779137147-3d388746b765" />
-                    <span className="text-xl font-bold text-white">EarlCoin DAO</span>
+                    <div aria-hidden="true" className="grid h-8 w-8 place-items-center rounded-md bg-emerald-400 text-sm font-black text-slate-950">fr</div>
+                    <span className="text-xl font-bold text-white">fre.market</span>
                   </motion.div>
                 )}
               </AnimatePresence>
@@ -53,7 +53,7 @@ import React, { useState } from 'react';
                   className={({ isActive }) =>
                     `flex items-center gap-4 p-3 rounded-lg transition-colors ${
                       isActive
-                        ? 'bg-primary/20 text-primary-foreground'
+                        ? 'bg-primary/15 text-emerald-300'
                         : 'text-muted-foreground hover:bg-accent/50 hover:text-foreground'
                     } ${!isExpanded ? 'justify-center' : ''}`
                   }
@@ -76,7 +76,7 @@ import React, { useState } from 'react';
               ))}
             </nav>
             <div className="mt-auto">
-              <Button onClick={session ? signOut : handleLogin} className={`w-full bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-700 hover:to-indigo-700 text-white font-bold ${!isExpanded ? 'p-0 justify-center' : 'justify-start'}`}>
+              <Button onClick={session ? signOut : handleLogin} className={`w-full font-semibold ${!isExpanded ? 'p-0 justify-center' : 'justify-start'}`}>
                 {session ? <LogOut className={`h-5 w-5 ${isExpanded ? 'mr-4' : ''}`} /> : <LogIn className={`h-5 w-5 ${isExpanded ? 'mr-4' : ''}`} />}
                 <AnimatePresence>
                   {isExpanded && (

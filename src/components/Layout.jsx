@@ -4,7 +4,7 @@ import React from 'react';
 
     const Layout = ({ children }) => {
       return (
-        <div className="min-h-screen flex overflow-x-hidden bg-background text-foreground">
+        <div className="flex min-h-[100dvh] overflow-x-hidden bg-background text-foreground">
           <Sidebar />
           <div className="min-w-0 flex-1 flex flex-col">
             <Header />

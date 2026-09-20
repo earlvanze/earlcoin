@@ -33,8 +33,9 @@ loadDotEnv('.env.local');
 const ALGOD_URL = process.env.ALGOD_URL || 'https://mainnet-api.4160.nodely.dev';
 const APP_ID = Number(process.env.INKIND_EXCHANGE_APP_ID || process.env.VITE_INKIND_EXCHANGE_APP_ID || '3518922796');
 const EARL_ASA_ID = 3497993904;
-const LP_API = 'https://lp.lofty.ai/prod/liquidity/v1/marketplace';
-const LOFTYASSIST_API = 'https://app.earlco.in/api/lofty.php';
+const LP_API = process.env.LP_MARKETPLACE_API || 'https://lp.lofty.ai/prod/liquidity/v1/marketplace';
+const MARKETPLACE_API = 'https://api.lofty.ai/prod/properties/v2/marketplace';
+const LOFTYASSIST_API = 'https://www.loftyassist.com/api/properties';
 const W1 = 'YILY2YPFH2HODAZSMVJ6C2URUTBJSEPB3377SIKHFCFMGQEEFAJ3E5TYDM';
 const TREASURY = 'EARLNMGRC6FCNRHRZGKRMU3ILJJE5ONNPBGIFQ5GLIZIL3BTAGNIQ5ZBEE';
 
@@ -48,6 +49,22 @@ const appAddr = algosdk.getApplicationAddress(APP_ID);
 const args = process.argv.slice(2);
 const dryRun = args.includes('--dry-run');
 const mode = args.includes('--lofty-deals') ? 'lofty-deals' : args.includes('--portfolio') ? 'portfolio' : args.includes('--criteria') ? 'criteria' : args.includes('--asa') ? 'single' : 'portfolio';
+
+function isCanonicalProperty(prop = {}) {
+  const assetId = Number(prop.assetId);
+  const decimals = Number(prop.assetDecimals);
+  return Number.isSafeInteger(assetId) && assetId > 0 && Number.isInteger(decimals) && decimals > 0;
+}
+
+async function fetchCanonicalMarketplaceIds() {
+  const response = await fetch(MARKETPLACE_API);
+  if (!response.ok) throw new Error(`Marketplace API returned ${response.status}`);
+  const payload = await response.json();
+  const properties = payload?.data?.properties || payload?.properties || [];
+  const ids = new Set(properties.filter(isCanonicalProperty).map((property) => Number(property.assetId)));
+  if (!ids.size) throw new Error('Marketplace returned no canonical fractional ASAs; refusing to register');
+  return ids;
+}
 
 async function fetchLpPools() {
   const res = await fetch(LP_API, { headers: { 'User-Agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36' } });
@@ -88,7 +105,7 @@ function buildAssistLookup(items) {
       city: prop.market || prop.city || null,
       state: prop.state || null,
       assetId: prop.assetId || null,
-      newAssetId: prop.newAssetId || null,
+      newAssetId: null,
       listingStatus: prop.listingStatus || null,
       coc: typeof prop.coc === 'number' ? prop.coc / 100 : 0,
       tokenValue: prop.tokenValue ?? null,
@@ -97,14 +114,14 @@ function buildAssistLookup(items) {
     };
     const key = normalizeAddressLookupKey(prop.address);
     if (key) byAddressKey[key] = meta;
-    for (const id of [prop.assetId, prop.newAssetId].filter(Boolean)) byAssetId[Number(id)] = meta;
+    if (prop.assetId) byAssetId[Number(prop.assetId)] = meta;
   }
   return { byAddressKey, byAssetId };
 }
 
 function buildMarketplaceIdSet(properties) {
   const ids = new Set();
-  for (const prop of properties || []) for (const id of [prop.assetId, prop.newAssetId].filter(Boolean)) ids.add(String(id));
+  for (const prop of properties || []) if (isCanonicalProperty(prop)) ids.add(String(prop.assetId));
   return ids;
 }
 
@@ -115,10 +132,7 @@ function attachAssistMeta(item, lookup) {
 }
 
 function isMarketplaceTradable(deal, marketplaceIds) {
-  return [deal.assetId, deal.newAssetId]
-    .filter((id) => id !== null && id !== undefined && id !== '')
-    .map(String)
-    .some((id) => marketplaceIds.has(id));
+  return deal.assetId !== null && deal.assetId !== undefined && marketplaceIds.has(String(deal.assetId));
 }
 
 function getBestStrategyReturn(deal) {
@@ -126,12 +140,12 @@ function getBestStrategyReturn(deal) {
 }
 
 function addDealTarget(targets, deal, source, lookup) {
-  const meta = lookup.byAssetId[Number(deal.assetId)] || lookup.byAssetId[Number(deal.newAssetId)] || lookup.byAddressKey[normalizeAddressLookupKey(deal.address || deal.scenario || '')] || deal;
+  const meta = lookup.byAssetId[Number(deal.assetId)] || lookup.byAddressKey[normalizeAddressLookupKey(deal.address || deal.scenario || '')] || deal;
   const contracts = meta.contracts || {};
   const admin = contracts.admin || meta.admin;
   const lp = contracts.lpInterface || meta.lp;
   if (!admin || !lp) return;
-  for (const asaId of [meta.assetId, meta.newAssetId, deal.assetId, deal.newAssetId].filter(Boolean).map(Number)) {
+  for (const asaId of [meta.assetId, deal.assetId].filter(Boolean).map(Number)) {
     if (!targets.has(asaId)) targets.set(asaId, { asaId, admin, lp, name: meta.address || deal.address || deal.scenario || '?', price: meta.price || meta.tokenValue || deal.market_price || null, source });
   }
 }
@@ -170,7 +184,7 @@ async function getLoftyDealsTargets() {
 
   const cashflowDeals = (assistItems || []).map((item) => {
     const prop = item.property || {};
-    return { property_id: prop.id || prop.slug || prop.assetId, assetId: prop.assetId || null, newAssetId: prop.newAssetId || null, address: prop.address || 'Unknown property', city: prop.market || prop.city || null, state: prop.state || null, market_price: prop.tokenValue ?? null, coc: typeof prop.coc === 'number' ? prop.coc / 100 : 0, listingStatus: prop.listingStatus || null };
+    return { property_id: prop.id || prop.slug || prop.assetId, assetId: prop.assetId || null, newAssetId: null, address: prop.address || 'Unknown property', city: prop.market || prop.city || null, state: prop.state || null, market_price: prop.tokenValue ?? null, coc: typeof prop.coc === 'number' ? prop.coc / 100 : 0, listingStatus: prop.listingStatus || null };
   }).filter((deal) => deal.listingStatus === 'Active' && isMarketplaceTradable(deal, marketplaceIds)).filter((deal) => typeof deal.coc === 'number' && deal.coc > 0).sort((a, b) => (b.coc || 0) - (a.coc || 0)).slice(0, 20);
   cashflowDeals.forEach((deal) => addDealTarget(targets, deal, 'cashflow', lookup));
 
@@ -178,7 +192,7 @@ async function getLoftyDealsTargets() {
     const priceLow = Number(prop.liquidity?.marketPrice?.priceLow || 0);
     const quoteReturn = Number(prop.liquidity?.stats?.apy7d?.quote || 0) / 100;
     const baseReturn = Number(prop.liquidity?.stats?.apy7d?.base || 0) / 100;
-    return { assetId: prop.assetId || null, newAssetId: prop.newAssetId || null, address: prop.address || [prop.address_line1, prop.address_line2].filter(Boolean).join(', '), market_price: priceLow || null, quote_return: quoteReturn, base_return: baseReturn, hybrid_return: (quoteReturn + baseReturn) / 2 };
+    return { assetId: prop.assetId || null, newAssetId: null, address: prop.address || [prop.address_line1, prop.address_line2].filter(Boolean).join(', '), market_price: priceLow || null, quote_return: quoteReturn, base_return: baseReturn, hybrid_return: (quoteReturn + baseReturn) / 2 };
   }).filter((deal) => getBestStrategyReturn(deal) > 0).sort((a, b) => getBestStrategyReturn(b) - getBestStrategyReturn(a)).slice(0, 20);
   strategyDeals.forEach((deal) => addDealTarget(targets, deal, 'strategy', lookup));
 
@@ -287,6 +301,7 @@ async function main() {
   console.log(`Mode: ${mode} | App: ${APP_ID} | Dry run: ${dryRun}`);
 
   const poolMap = await fetchLpPools();
+  const canonicalMarketplaceIds = await fetchCanonicalMarketplaceIds();
   console.log(`LP pools loaded: ${Object.keys(poolMap).length}`);
 
   const registered = await getRegisteredAsas();
@@ -325,6 +340,7 @@ async function main() {
   }
 
   for (const asaId of targetAsas) {
+    if (!canonicalMarketplaceIds.has(Number(asaId))) continue;
     const meta = explicitTargets?.get(asaId) || poolMap[asaId] || await getAssistMeta(asaId);
     if (!meta) continue;
     const accepted = await hasAcceptedBox(asaId);

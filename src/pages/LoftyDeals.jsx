@@ -197,7 +197,7 @@ const AlphaCard = ({ deal }) => {
                         )}
                         {deal.navSource === 'listing-nav-override' && (
                             <div className="text-[10px] text-blue-400 mt-1">
-                                NAV synced to Lofty listing page
+                                NAV synced to source listing
                             </div>
                         )}
                         {deal.avmSource && deal.navSource !== 'listing-nav-override' && (
@@ -716,8 +716,8 @@ const LoftyDeals = () => {
     return (
         <motion.div initial="hidden" animate="visible" variants={containerVariants}>
           <PageTitle 
-            title="Lofty.ai Investment Deals" 
-            description="Alpha opportunities and LP strategy analysis by Compass Yield." 
+            title="Property market research"
+            description="External listing analysis and portfolio strategy research by Compass Yield."
             icon={<Bot className="h-8 w-8 text-primary" />}
           />
           

@@ -9,12 +9,19 @@ __pycache__/
 # Distribution / packaging
 .Python
 build/
+!contracts/build/
+!contracts/build/fractional_market_approval.teal
+!contracts/build/fractional_market_clear.teal
 develop-eggs/
 dist/
 downloads/
 eggs/
 .eggs/
 lib/
+!src/lib/
+!src/lib/brand.js
+!contracts/lib/
+!contracts/lib/fractional_market_admin.mjs
 lib64/
 parts/
 sdist/
