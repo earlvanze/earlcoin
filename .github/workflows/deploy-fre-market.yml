@@ -1,0 +1,65 @@
+name: Deploy fre.market to Hostinger
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirmation:
+        description: Type DEPLOY FRE.MARKET after launch approval
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fre-market-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Verify and deploy fre.market
+    runs-on: ubuntu-latest
+    environment: fre-market-production
+    env:
+      VITE_SITE_URL: https://fre.market
+      VITE_SUPABASE_URL: https://euvxqnabgvbmbnofefqt.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FRE_MARKET_SUPABASE_PUBLISHABLE_KEY }}
+      VITE_NETWORK: mainnet
+      VITE_USDC_ASA_ID: "31566704"
+      VITE_KYC_REGISTRY_APP_ID: "3547975401"
+      VITE_FRE_MARKET_APP_ID: ${{ vars.FRE_MARKET_APP_ID }}
+      FRE_MARKET_FTP_HOST: ${{ secrets.FRE_MARKET_FTP_HOST }}
+      FRE_MARKET_FTP_USER: ${{ secrets.FRE_MARKET_FTP_USER }}
+      FRE_MARKET_FTP_PW: ${{ secrets.FRE_MARKET_FTP_PW }}
+      FRE_MARKET_FTP_PATH: ${{ vars.FRE_MARKET_FTP_PATH }}
+
+    steps:
+      - name: Confirm approved production deployment
+        env:
+          DEPLOY_CONFIRMATION: ${{ inputs.confirmation }}
+        run: test "$DEPLOY_CONFIRMATION" = "DEPLOY FRE.MARKET"
+
+      - name: Check out fre.market
+        uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install application dependencies
+        run: npm ci --legacy-peer-deps
+
+      - name: Install isolated contract verifier
+        run: |
+          python -m venv contracts/.venv
+          contracts/.venv/bin/pip install --disable-pip-version-check -r contracts/requirements.txt
+
+      - name: Run release gate and upload
+        run: ./deploy.sh --execute
