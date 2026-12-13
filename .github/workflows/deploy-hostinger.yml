@@ -43,7 +43,7 @@ jobs:
 
       - name: Deploy to Hostinger via FTP
         env:
-          FTP_HOST: hostinger.com
+          FTP_HOST: hstgr.io
           FTP_IP: 157.173.209.157
           FTP_USER: u847403612.app.earlco.in
           FTP_PASS: ${{ secrets.HOSTINGER_FTP_PW }}
