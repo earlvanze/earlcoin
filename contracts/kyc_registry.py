@@ -28,6 +28,10 @@ def approval_program():
     is_admin = Txn.sender() == App.globalGet(ADMIN_KEY)
     method = Txn.application_args[0]
     target = Txn.accounts[1]
+    verified_status = Btoi(Txn.application_args[1])
+    blocked_status = Btoi(Txn.application_args[2])
+    expires_status = Btoi(Txn.application_args[3])
+    no_rekey = Txn.rekey_to() == Global.zero_address()
 
     on_create = Seq([
         App.globalPut(ADMIN_KEY, Txn.sender()),
@@ -47,9 +51,13 @@ def approval_program():
         Assert(is_admin),
         Assert(Txn.accounts.length() >= Int(1)),
         Assert(Txn.application_args.length() >= Int(4)),
-        App.localPut(target, VERIFIED_KEY, Btoi(Txn.application_args[1])),
-        App.localPut(target, BLOCKED_KEY, Btoi(Txn.application_args[2])),
-        App.localPut(target, EXPIRES_KEY, Btoi(Txn.application_args[3])),
+        Assert(verified_status <= Int(1)),
+        Assert(blocked_status <= Int(1)),
+        Assert(Not(And(verified_status == Int(1), blocked_status == Int(1)))),
+        Assert(Or(expires_status == Int(0), expires_status > Global.latest_timestamp())),
+        App.localPut(target, VERIFIED_KEY, verified_status),
+        App.localPut(target, BLOCKED_KEY, blocked_status),
+        App.localPut(target, EXPIRES_KEY, expires_status),
         App.localPut(target, UPDATED_KEY, Global.latest_timestamp()),
         Approve(),
     ])
@@ -68,6 +76,7 @@ def approval_program():
         Assert(is_admin),
         Assert(Txn.accounts.length() >= Int(1)),
         App.localPut(target, BLOCKED_KEY, Int(1)),
+        App.localPut(target, VERIFIED_KEY, Int(0)),
         App.localPut(target, UPDATED_KEY, Global.latest_timestamp()),
         Approve(),
     ])
@@ -102,13 +111,14 @@ def approval_program():
         [method == Bytes("toggle_pause"), toggle_pause],
     )
 
+    guarded_no_op = Seq([Assert(no_rekey), no_op])
     return Cond(
         [Txn.application_id() == Int(0), on_create],
         [Txn.on_completion() == OnComplete.OptIn, on_optin],
-        [Txn.on_completion() == OnComplete.NoOp, no_op],
-        [Txn.on_completion() == OnComplete.UpdateApplication, Seq([Assert(is_admin), Approve()])],
-        [Txn.on_completion() == OnComplete.DeleteApplication, Seq([Assert(is_admin), Approve()])],
-        [Txn.on_completion() == OnComplete.CloseOut, Approve()],
+        [Txn.on_completion() == OnComplete.NoOp, guarded_no_op],
+        [Txn.on_completion() == OnComplete.UpdateApplication, Seq([Assert(no_rekey), Assert(is_admin), Approve()])],
+        [Txn.on_completion() == OnComplete.DeleteApplication, Seq([Assert(no_rekey), Assert(is_admin), Approve()])],
+        [Txn.on_completion() == OnComplete.CloseOut, Seq([Assert(no_rekey), Approve()])],
     )
 
 

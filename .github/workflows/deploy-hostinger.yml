@@ -21,33 +21,41 @@ jobs:
         with:
           node-version: 20
           cache: 'npm'
-          cache-dependency-path: frontend/package-lock.json
-
-      - name: Copy env vars
-        run: cp .env.local frontend/.env.local
-
-      - name: Sync src to frontend/src
-        run: rsync -av --delete src/ frontend/src/
+          cache-dependency-path: package-lock.json
 
       - name: Install and build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
+          VITE_SITE_URL: https://app.earlco.in
         run: |
-          cd frontend
-          npm ci
+          case "$VITE_STRIPE_PUBLISHABLE_KEY" in
+            pk_live_*) ;;
+            *) echo "Production deploy requires a live Stripe publishable key" >&2; exit 1 ;;
+          esac
+          npm ci --legacy-peer-deps
           npm run build
+          if grep -R -q 'pk_test_' dist; then
+            echo "Test Stripe credentials found in production bundle" >&2
+            exit 1
+          fi
 
       - name: Deploy to Hostinger via FTP
         env:
-          FTP_HOST: 157.173.209.157
+          FTP_HOST: hostinger.com
+          FTP_IP: 157.173.209.157
           FTP_USER: u847403612.app.earlco.in
           FTP_PASS: ${{ secrets.HOSTINGER_FTP_PW }}
         run: |
-          cd frontend/dist
+          cd dist
           echo "Uploading files..."
           find . -type f | while read -r file; do
             clean_file="${file#./}"
             curl -T "$file" "ftp://${FTP_HOST}/${clean_file}" \
               --user "${FTP_USER}:${FTP_PASS}" \
-              --ssl-reqd --ftp-create-dirs --silent
+              --resolve "${FTP_HOST}:21:${FTP_IP}" \
+              --ssl-reqd --ftp-create-dirs --silent --show-error
           done
 
       - name: Clear Cloudflare cache

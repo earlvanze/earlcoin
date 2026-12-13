@@ -1,0 +1,655 @@
+#pragma version 8
+txn ApplicationID
+int 0
+==
+bnz main_l30
+txn OnCompletion
+int NoOp
+==
+bnz main_l11
+txn OnCompletion
+int UpdateApplication
+==
+bnz main_l10
+txn OnCompletion
+int DeleteApplication
+==
+bnz main_l9
+txn OnCompletion
+int OptIn
+==
+bnz main_l8
+txn OnCompletion
+int CloseOut
+==
+bnz main_l7
+err
+main_l7:
+txn RekeyTo
+global ZeroAddress
+==
+assert
+int 1
+return
+main_l8:
+txn RekeyTo
+global ZeroAddress
+==
+assert
+int 1
+return
+main_l9:
+int 0
+return
+main_l10:
+txn RekeyTo
+global ZeroAddress
+==
+assert
+txn Sender
+byte "admin"
+app_global_get
+==
+assert
+byte "paused"
+app_global_get
+int 1
+==
+assert
+int 1
+return
+main_l11:
+txn RekeyTo
+global ZeroAddress
+==
+assert
+txna ApplicationArgs 0
+byte "setup"
+==
+bnz main_l29
+txna ApplicationArgs 0
+byte "set_asset"
+==
+bnz main_l26
+txna ApplicationArgs 0
+byte "remove_asset"
+==
+bnz main_l25
+txna ApplicationArgs 0
+byte "buy"
+==
+bnz main_l24
+txna ApplicationArgs 0
+byte "sell"
+==
+bnz main_l23
+txna ApplicationArgs 0
+byte "admin_optin"
+==
+bnz main_l22
+txna ApplicationArgs 0
+byte "admin_withdraw"
+==
+bnz main_l21
+txna ApplicationArgs 0
+byte "toggle_pause"
+==
+bnz main_l20
+err
+main_l20:
+txn Sender
+byte "admin"
+app_global_get
+==
+assert
+byte "paused"
+int 1
+byte "paused"
+app_global_get
+-
+app_global_put
+int 1
+return
+main_l21:
+txn Sender
+byte "admin"
+app_global_get
+==
+assert
+itxn_begin
+int axfer
+itxn_field TypeEnum
+txna Assets 0
+itxn_field XferAsset
+txna ApplicationArgs 1
+btoi
+itxn_field AssetAmount
+txn Sender
+itxn_field AssetReceiver
+int 0
+itxn_field Fee
+itxn_submit
+int 1
+return
+main_l22:
+txn Sender
+byte "admin"
+app_global_get
+==
+assert
+itxn_begin
+int axfer
+itxn_field TypeEnum
+txna Assets 0
+itxn_field XferAsset
+int 0
+itxn_field AssetAmount
+global CurrentApplicationAddress
+itxn_field AssetReceiver
+int 0
+itxn_field Fee
+itxn_submit
+int 1
+return
+main_l23:
+global GroupSize
+int 2
+==
+assert
+txn RekeyTo
+global ZeroAddress
+==
+assert
+byte "kyc_app"
+app_global_get
+int 0
+>
+assert
+txn NumApplications
+int 1
+>=
+assert
+txna Applications 1
+byte "kyc_app"
+app_global_get
+==
+assert
+txn Sender
+byte "kyc_app"
+app_global_get
+byte "verified"
+app_local_get_ex
+store 9
+store 8
+txn Sender
+byte "kyc_app"
+app_global_get
+byte "blocked"
+app_local_get_ex
+store 11
+store 10
+txn Sender
+byte "kyc_app"
+app_global_get
+byte "expires"
+app_local_get_ex
+store 13
+store 12
+load 9
+assert
+load 11
+assert
+load 13
+assert
+load 8
+int 1
+==
+assert
+load 10
+int 0
+==
+assert
+load 12
+int 0
+==
+load 12
+global LatestTimestamp
+>
+||
+assert
+byte "paused"
+app_global_get
+int 0
+==
+assert
+txn NumAssets
+int 2
+>=
+assert
+txna Assets 1
+byte "usdc_asa"
+app_global_get
+==
+assert
+txna ApplicationArgs 1
+btoi
+int 0
+>
+assert
+txna Assets 0
+itob
+box_get
+store 3
+store 2
+load 3
+assert
+load 2
+len
+int 16
+==
+assert
+load 2
+extract 0 8
+btoi
+store 7
+load 7
+int 0
+>
+assert
+txna Assets 0
+asset_params_get AssetDecimals
+store 5
+store 4
+load 5
+assert
+txna ApplicationArgs 1
+btoi
+load 7
+mulw
+int 0
+int 10
+load 4
+exp
+divmodw
+pop
+pop
+swap
+!
+assert
+store 6
+load 6
+int 0
+>
+assert
+gtxn 1 TypeEnum
+int axfer
+==
+assert
+gtxn 1 Sender
+txn Sender
+==
+assert
+gtxn 1 XferAsset
+txna Assets 0
+==
+assert
+gtxn 1 AssetReceiver
+global CurrentApplicationAddress
+==
+assert
+gtxn 1 AssetAmount
+txna ApplicationArgs 1
+btoi
+==
+assert
+gtxn 1 AssetCloseTo
+global ZeroAddress
+==
+assert
+gtxn 1 RekeyTo
+global ZeroAddress
+==
+assert
+gtxn 1 AssetSender
+global ZeroAddress
+==
+assert
+itxn_begin
+int axfer
+itxn_field TypeEnum
+byte "usdc_asa"
+app_global_get
+itxn_field XferAsset
+load 6
+itxn_field AssetAmount
+txn Sender
+itxn_field AssetReceiver
+int 0
+itxn_field Fee
+itxn_submit
+int 1
+return
+main_l24:
+global GroupSize
+int 2
+==
+assert
+txn RekeyTo
+global ZeroAddress
+==
+assert
+byte "kyc_app"
+app_global_get
+int 0
+>
+assert
+txn NumApplications
+int 1
+>=
+assert
+txna Applications 1
+byte "kyc_app"
+app_global_get
+==
+assert
+txn Sender
+byte "kyc_app"
+app_global_get
+byte "verified"
+app_local_get_ex
+store 9
+store 8
+txn Sender
+byte "kyc_app"
+app_global_get
+byte "blocked"
+app_local_get_ex
+store 11
+store 10
+txn Sender
+byte "kyc_app"
+app_global_get
+byte "expires"
+app_local_get_ex
+store 13
+store 12
+load 9
+assert
+load 11
+assert
+load 13
+assert
+load 8
+int 1
+==
+assert
+load 10
+int 0
+==
+assert
+load 12
+int 0
+==
+load 12
+global LatestTimestamp
+>
+||
+assert
+byte "paused"
+app_global_get
+int 0
+==
+assert
+txn NumAssets
+int 2
+>=
+assert
+txna Assets 1
+byte "usdc_asa"
+app_global_get
+==
+assert
+txna ApplicationArgs 1
+btoi
+int 0
+>
+assert
+txna Assets 0
+itob
+box_get
+store 3
+store 2
+load 3
+assert
+load 2
+len
+int 16
+==
+assert
+load 2
+extract 8 8
+btoi
+store 7
+load 7
+int 0
+>
+assert
+txna Assets 0
+asset_params_get AssetDecimals
+store 5
+store 4
+load 5
+assert
+txna ApplicationArgs 1
+btoi
+load 7
+mulw
+int 0
+int 10
+load 4
+exp
+divmodw
+pop
+pop
+swap
+!
+assert
+store 6
+load 6
+int 0
+>
+assert
+gtxn 1 TypeEnum
+int axfer
+==
+assert
+gtxn 1 Sender
+txn Sender
+==
+assert
+gtxn 1 XferAsset
+byte "usdc_asa"
+app_global_get
+==
+assert
+gtxn 1 AssetReceiver
+global CurrentApplicationAddress
+==
+assert
+gtxn 1 AssetAmount
+load 6
+==
+assert
+gtxn 1 AssetCloseTo
+global ZeroAddress
+==
+assert
+gtxn 1 RekeyTo
+global ZeroAddress
+==
+assert
+gtxn 1 AssetSender
+global ZeroAddress
+==
+assert
+itxn_begin
+int axfer
+itxn_field TypeEnum
+txna Assets 0
+itxn_field XferAsset
+txna ApplicationArgs 1
+btoi
+itxn_field AssetAmount
+txn Sender
+itxn_field AssetReceiver
+int 0
+itxn_field Fee
+itxn_submit
+int 1
+return
+main_l25:
+txn Sender
+byte "admin"
+app_global_get
+==
+assert
+txna Assets 0
+itob
+box_del
+assert
+byte "listing_count"
+byte "listing_count"
+app_global_get
+int 1
+-
+app_global_put
+int 1
+return
+main_l26:
+txn Sender
+byte "admin"
+app_global_get
+==
+assert
+txn NumAssets
+int 1
+>=
+assert
+txn NumAppArgs
+int 3
+==
+assert
+txna ApplicationArgs 1
+len
+int 8
+==
+assert
+txna ApplicationArgs 2
+len
+int 8
+==
+assert
+txna ApplicationArgs 2
+btoi
+int 0
+>
+assert
+txna Assets 0
+asset_params_get AssetDecimals
+store 5
+store 4
+load 5
+assert
+load 4
+int 0
+>
+assert
+txna Assets 0
+byte "usdc_asa"
+app_global_get
+!=
+assert
+txna Assets 0
+itob
+box_len
+store 1
+store 0
+load 1
+!
+bnz main_l28
+main_l27:
+txna Assets 0
+itob
+txna ApplicationArgs 1
+txna ApplicationArgs 2
+concat
+box_put
+int 1
+return
+main_l28:
+byte "listing_count"
+byte "listing_count"
+app_global_get
+int 1
++
+app_global_put
+b main_l27
+main_l29:
+txn Sender
+byte "admin"
+app_global_get
+==
+assert
+byte "usdc_asa"
+app_global_get
+int 0
+==
+assert
+byte "kyc_app"
+app_global_get
+int 0
+==
+assert
+txn NumAppArgs
+int 3
+==
+assert
+txna ApplicationArgs 1
+btoi
+int 0
+>
+assert
+txna ApplicationArgs 2
+btoi
+int 0
+>
+assert
+byte "usdc_asa"
+txna ApplicationArgs 1
+btoi
+app_global_put
+byte "kyc_app"
+txna ApplicationArgs 2
+btoi
+app_global_put
+byte "paused"
+int 0
+app_global_put
+int 1
+return
+main_l30:
+txn RekeyTo
+global ZeroAddress
+==
+assert
+byte "admin"
+txn Sender
+app_global_put
+byte "paused"
+int 1
+app_global_put
+byte "listing_count"
+int 0
+app_global_put
+int 1
+return
