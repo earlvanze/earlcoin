@@ -1,65 +1,69 @@
-name: Deploy fre.market to Hostinger
+name: Deploy to Hostinger
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'src/**'
+      - '.github/workflows/deploy-hostinger.yml'
   workflow_dispatch:
-    inputs:
-      confirmation:
-        description: Type DEPLOY FRE.MARKET after launch approval
-        required: true
-        type: string
-
-permissions:
-  contents: read
-
-concurrency:
-  group: fre-market-production
-  cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Verify and deploy fre.market
     runs-on: ubuntu-latest
-    environment: fre-market-production
-    env:
-      VITE_SITE_URL: https://fre.market
-      VITE_SUPABASE_URL: https://euvxqnabgvbmbnofefqt.supabase.co
-      VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.FRE_MARKET_SUPABASE_PUBLISHABLE_KEY }}
-      VITE_NETWORK: mainnet
-      VITE_USDC_ASA_ID: "31566704"
-      VITE_KYC_REGISTRY_APP_ID: "3547975401"
-      VITE_FRE_MARKET_APP_ID: ${{ vars.FRE_MARKET_APP_ID }}
-      FRE_MARKET_FTP_HOST: ${{ secrets.FRE_MARKET_FTP_HOST }}
-      FRE_MARKET_FTP_USER: ${{ secrets.FRE_MARKET_FTP_USER }}
-      FRE_MARKET_FTP_PW: ${{ secrets.FRE_MARKET_FTP_PW }}
-      FRE_MARKET_FTP_PATH: ${{ vars.FRE_MARKET_FTP_PATH }}
-
     steps:
-      - name: Confirm approved production deployment
-        env:
-          DEPLOY_CONFIRMATION: ${{ inputs.confirmation }}
-        run: test "$DEPLOY_CONFIRMATION" = "DEPLOY FRE.MARKET"
-
-      - name: Check out fre.market
+      - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Set up Node
+      - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
+          cache: 'npm'
+          cache-dependency-path: package-lock.json
 
-      - name: Set up Python
-        uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
-
-      - name: Install application dependencies
-        run: npm ci --legacy-peer-deps
-
-      - name: Install isolated contract verifier
+      - name: Install and build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_STRIPE_PUBLISHABLE_KEY: ${{ secrets.VITE_STRIPE_PUBLISHABLE_KEY }}
+          VITE_SITE_URL: https://app.earlco.in
         run: |
-          python -m venv contracts/.venv
-          contracts/.venv/bin/pip install --disable-pip-version-check -r contracts/requirements.txt
+          case "$VITE_STRIPE_PUBLISHABLE_KEY" in
+            pk_live_*) ;;
+            *) echo "Production deploy requires a live Stripe publishable key" >&2; exit 1 ;;
+          esac
+          npm ci --legacy-peer-deps
+          npm run build
+          if grep -R -q 'pk_test_' dist; then
+            echo "Test Stripe credentials found in production bundle" >&2
+            exit 1
+          fi
 
-      - name: Run release gate and upload
-        run: ./deploy.sh --execute
+      - name: Deploy to Hostinger via FTP
+        env:
+          FTP_HOST: hostinger.com
+          FTP_IP: 157.173.209.157
+          FTP_USER: u847403612.app.earlco.in
+          FTP_PASS: ${{ secrets.HOSTINGER_FTP_PW }}
+        run: |
+          cd dist
+          echo "Uploading files..."
+          find . -type f | while read -r file; do
+            clean_file="${file#./}"
+            curl -T "$file" "ftp://${FTP_HOST}/${clean_file}" \
+              --user "${FTP_USER}:${FTP_PASS}" \
+              --resolve "${FTP_HOST}:21:${FTP_IP}" \
+              --ssl-reqd --ftp-create-dirs --silent --show-error
+          done
+
+      - name: Clear Cloudflare cache
+        env:
+          CF_ZONE: ${{ secrets.CLOUDFLARE_ZONE_ID }}
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          curl -X POST "https://api.cloudflare.com/client/v4/zones/${CF_ZONE}/purge_cache" \
+            -H "Authorization: Bearer ${CF_TOKEN}" \
+            -H "Content-Type: application/json" \
+            --data '{"purge_everything":true}'

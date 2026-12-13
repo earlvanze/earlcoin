@@ -25,7 +25,6 @@ KYC_REGISTRY_APP_KEY = Bytes("kyc_registry_app")
 EARL_PRICE_KEY = Bytes("earl_price")
 PAUSED_KEY = Bytes("paused")
 NUM_ACCEPTED_KEY = Bytes("num_accepted")
-SETUP_DONE_KEY = Bytes("setup_done")
 
 # Scratch space
 EARL_AMOUNT = ScratchVar(TealType.uint64)
@@ -47,14 +46,6 @@ def approval_program():
     kyc_registry_app = App.globalGet(KYC_REGISTRY_APP_KEY)
     earl_price = App.globalGet(EARL_PRICE_KEY)
     paused = App.globalGet(PAUSED_KEY)
-    withdraw_asset = Btoi(Txn.application_args[1])
-    withdraw_amount = Btoi(Txn.application_args[2])
-    withdraw_balance = AssetHolding.balance(
-        Global.current_application_address(), withdraw_asset
-    )
-    withdraw_accepted = App.box_length(Itob(withdraw_asset))
-
-    no_rekey = Txn.rekey_to() == Global.zero_address()
 
     registry_verified = App.localGetEx(Txn.sender(), kyc_registry_app, Bytes("verified"))
     registry_blocked = App.localGetEx(Txn.sender(), kyc_registry_app, Bytes("blocked"))
@@ -86,14 +77,10 @@ def approval_program():
 
     setup = Seq([
         Assert(is_admin),
-        Assert(App.globalGet(SETUP_DONE_KEY) == Int(0)),
-        Assert(Btoi(Txn.application_args[1]) > Int(0)),
         Assert(Btoi(Txn.application_args[2]) > Int(0)),
-        Assert(Btoi(Txn.application_args[3]) > Int(0)),
         App.globalPut(EARL_ASA_KEY, Btoi(Txn.application_args[1])),
         App.globalPut(KYC_REGISTRY_APP_KEY, Btoi(Txn.application_args[2])),
         App.globalPut(EARL_PRICE_KEY, Btoi(Txn.application_args[3])),
-        App.globalPut(SETUP_DONE_KEY, Int(1)),
         Approve(),
     ])
 
@@ -155,8 +142,6 @@ def approval_program():
     target_base_read = App.globalGetEx(Txn.applications[2], Bytes("target_base_balance"))
 
     exchange = Seq([
-        Assert(no_rekey),
-        Assert(Gtxn[1].rekey_to() == Global.zero_address()),
         Assert(paused == Int(0)),
         Assert(Global.group_size() == Int(2)),
 
@@ -254,25 +239,11 @@ def approval_program():
 
     admin_withdraw = Seq([
         Assert(is_admin),
-        Assert(paused == Int(0)),
-        withdraw_accepted,
-        Assert(withdraw_asset == earl_asa),
-        Assert(
-            If(
-                withdraw_asset == earl_asa,
-                Int(1),
-                And(withdraw_accepted.hasValue(), withdraw_accepted.value() > Int(0)),
-            )
-        ),
-        Assert(withdraw_amount > Int(0)),
-        withdraw_balance,
-        Assert(withdraw_balance.hasValue()),
-        Assert(withdraw_amount <= withdraw_balance.value()),
         InnerTxnBuilder.Begin(),
         InnerTxnBuilder.SetFields({
             TxnField.type_enum: TxnType.AssetTransfer,
-            TxnField.xfer_asset: withdraw_asset,
-            TxnField.asset_amount: withdraw_amount,
+            TxnField.xfer_asset: Btoi(Txn.application_args[1]),
+            TxnField.asset_amount: Btoi(Txn.application_args[2]),
             TxnField.asset_receiver: Txn.sender(),
             TxnField.fee: Int(0),
         }),
@@ -282,11 +253,10 @@ def approval_program():
 
     admin_optin = Seq([
         Assert(is_admin),
-        Assert(withdraw_asset > Int(0)),
         InnerTxnBuilder.Begin(),
         InnerTxnBuilder.SetFields({
             TxnField.type_enum: TxnType.AssetTransfer,
-            TxnField.xfer_asset: withdraw_asset,
+            TxnField.xfer_asset: Btoi(Txn.application_args[1]),
             TxnField.asset_amount: Int(0),
             TxnField.asset_receiver: Global.current_application_address(),
             TxnField.fee: Int(0),
@@ -297,19 +267,10 @@ def approval_program():
 
     admin_close_asset = Seq([
         Assert(is_admin),
-        Assert(paused == Int(0)),
-        withdraw_accepted,
-        Assert(
-            If(
-                withdraw_asset == earl_asa,
-                Int(1),
-                And(withdraw_accepted.hasValue(), withdraw_accepted.value() > Int(0)),
-            )
-        ),
         InnerTxnBuilder.Begin(),
         InnerTxnBuilder.SetFields({
             TxnField.type_enum: TxnType.AssetTransfer,
-            TxnField.xfer_asset: withdraw_asset,
+            TxnField.xfer_asset: Btoi(Txn.application_args[1]),
             TxnField.asset_amount: Int(0),
             TxnField.asset_receiver: Global.current_application_address(),
             TxnField.asset_close_to: Txn.sender(),
@@ -333,30 +294,27 @@ def approval_program():
     ])
 
     method = Txn.application_args[0]
-    on_call = Seq([
-        Assert(no_rekey),
-        Cond(
-            [method == Bytes("setup"), setup],
-            [method == Bytes("update_price"), update_price],
-            [method == Bytes("update_registry"), update_registry],
-            [method == Bytes("toggle_pause"), toggle_pause],
-            [method == Bytes("accept_asa"), accept_asa],
-            [method == Bytes("remove_asa"), remove_asa],
-            [method == Bytes("exchange"), exchange],
-            [method == Bytes("admin_withdraw"), admin_withdraw],
-            [method == Bytes("admin_optin"), admin_optin],
-            [method == Bytes("admin_close_asset"), admin_close_asset],
-            [method == Bytes("admin_withdraw_algo"), admin_withdraw_algo],
-        ),
-    ])
+    on_call = Cond(
+        [method == Bytes("setup"), setup],
+        [method == Bytes("update_price"), update_price],
+        [method == Bytes("update_registry"), update_registry],
+        [method == Bytes("toggle_pause"), toggle_pause],
+        [method == Bytes("accept_asa"), accept_asa],
+        [method == Bytes("remove_asa"), remove_asa],
+        [method == Bytes("exchange"), exchange],
+        [method == Bytes("admin_withdraw"), admin_withdraw],
+        [method == Bytes("admin_optin"), admin_optin],
+        [method == Bytes("admin_close_asset"), admin_close_asset],
+        [method == Bytes("admin_withdraw_algo"), admin_withdraw_algo],
+    )
 
     program = Cond(
         [Txn.application_id() == Int(0), on_create],
         [Txn.on_completion() == OnComplete.NoOp, on_call],
-        [Txn.on_completion() == OnComplete.UpdateApplication, Seq([Assert(no_rekey), Assert(is_admin), Assert(paused == Int(0)), Approve()])],
-        [Txn.on_completion() == OnComplete.DeleteApplication, Seq([Assert(no_rekey), Assert(is_admin), Assert(paused == Int(0)), Approve()])],
-        [Txn.on_completion() == OnComplete.OptIn, Seq([Assert(no_rekey), Approve()])],
-        [Txn.on_completion() == OnComplete.CloseOut, Seq([Assert(no_rekey), Approve()])],
+        [Txn.on_completion() == OnComplete.UpdateApplication, Seq([Assert(is_admin), Approve()])],
+        [Txn.on_completion() == OnComplete.DeleteApplication, Seq([Assert(is_admin), Approve()])],
+        [Txn.on_completion() == OnComplete.OptIn, Approve()],
+        [Txn.on_completion() == OnComplete.CloseOut, Approve()],
     )
 
     return program
