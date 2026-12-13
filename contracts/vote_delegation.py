@@ -30,6 +30,7 @@ DELEGATED_AT_KEY = Bytes("delegated_at")  # round number when delegated
 def approval_program():
     is_admin = Txn.sender() == App.globalGet(ADMIN_KEY)
     vnft_asa = App.globalGet(VNFT_ASA_KEY)
+    no_rekey = Txn.rekey_to() == Global.zero_address()
 
     vnft_balance = AssetHolding.balance(Txn.sender(), vnft_asa)
 
@@ -76,19 +77,31 @@ def approval_program():
 
     # --- Router ---
     method = Txn.application_args[0]
-    on_call = Cond(
-        [method == Bytes("setup"), setup],
-        [method == Bytes("delegate"), delegate],
-        [method == Bytes("revoke"), revoke],
-    )
+    on_call = Seq([
+        Assert(no_rekey),
+        Assert(vnft_asa > Int(0)),
+        Cond(
+            [method == Bytes("setup"), setup],
+            [method == Bytes("delegate"), delegate],
+            [method == Bytes("revoke"), revoke],
+        ),
+    ])
 
     program = Cond(
         [Txn.application_id() == Int(0), on_create],
         [Txn.on_completion() == OnComplete.NoOp, on_call],
-        [Txn.on_completion() == OnComplete.OptIn, Approve()],
-        [Txn.on_completion() == OnComplete.CloseOut, Approve()],
-        [Txn.on_completion() == OnComplete.UpdateApplication, Seq([Assert(is_admin), Approve()])],
-        [Txn.on_completion() == OnComplete.DeleteApplication, Seq([Assert(is_admin), Approve()])],
+        [Txn.on_completion() == OnComplete.OptIn, Seq([Assert(no_rekey), Approve()])],
+        [
+            Txn.on_completion() == OnComplete.CloseOut,
+            Seq([
+                Assert(no_rekey),
+                App.localDel(Txn.sender(), DELEGATE_KEY),
+                App.localDel(Txn.sender(), DELEGATED_AT_KEY),
+                Approve(),
+            ]),
+        ],
+        [Txn.on_completion() == OnComplete.UpdateApplication, Seq([Assert(no_rekey), Assert(is_admin), Approve()])],
+        [Txn.on_completion() == OnComplete.DeleteApplication, Seq([Assert(no_rekey), Assert(is_admin), Approve()])],
     )
 
     return program
