@@ -22,6 +22,7 @@ while IFS= read -r -d '' file; do
   echo "Uploading $clean_file..."
   curl --fail --silent --show-error --ssl-reqd --ftp-create-dirs \
     --user "${FRE_MARKET_FTP_USER}:${FRE_MARKET_FTP_PW}" \
+    --resolve "${FRE_MARKET_FTP_HOST}:21:157.173.209.157" \
     -T "$file" \
     "ftp://${FRE_MARKET_FTP_HOST}/${FRE_MARKET_FTP_PATH}/${clean_file}" >/dev/null
 done < <(find . -type f -print0)
