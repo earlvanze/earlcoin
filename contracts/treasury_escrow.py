@@ -15,7 +15,7 @@ Methods:
   - setup(earl_asa, usdc_asa, vnft_asa, price_microusdc): Admin initializes the contract
   - update_price(new_price): Admin updates EARL price in micro-USDC
   - buy_earl(): User buys EARL — atomic group: [app_call, usdc_payment, earl_receive]
-  - admin_withdraw(asset_id, amount): Admin withdraws assets from escrow
+  - admin_withdraw(asset_id, amount): Admin withdraws configured assets when unpaused
   - admin_update(): Admin updates contract code
 """
 
@@ -28,6 +28,7 @@ USDC_ASA_KEY = Bytes("usdc_asa")
 VNFT_ASA_KEY = Bytes("vnft_asa")
 PRICE_KEY = Bytes("price")  # micro-USDC per 1 EARL (6 decimals each)
 PAUSED_KEY = Bytes("paused")
+SETUP_DONE_KEY = Bytes("setup_done")
 
 # Scratch space
 EARL_AMOUNT = ScratchVar(TealType.uint64)
@@ -46,6 +47,13 @@ def approval_program():
     paused = App.globalGet(PAUSED_KEY)
 
     vnft_balance = AssetHolding.balance(Txn.sender(), vnft_asa)
+    withdraw_asset = Btoi(Txn.application_args[1])
+    withdraw_amount = Btoi(Txn.application_args[2])
+    withdraw_balance = AssetHolding.balance(
+        Global.current_application_address(), withdraw_asset
+    )
+
+    no_rekey = Txn.rekey_to() == Global.zero_address()
 
     def check_vnft():
         """Check if sender holds at least 1 VNFT token."""
@@ -65,10 +73,16 @@ def approval_program():
     # --- Setup: admin initializes ASA IDs and price ---
     setup = Seq([
         Assert(is_admin),
+        Assert(App.globalGet(SETUP_DONE_KEY) == Int(0)),
+        Assert(Btoi(Txn.application_args[1]) > Int(0)),
+        Assert(Btoi(Txn.application_args[2]) > Int(0)),
+        Assert(Btoi(Txn.application_args[3]) > Int(0)),
+        Assert(Btoi(Txn.application_args[4]) > Int(0)),
         App.globalPut(EARL_ASA_KEY, Btoi(Txn.application_args[1])),
         App.globalPut(USDC_ASA_KEY, Btoi(Txn.application_args[2])),
         App.globalPut(VNFT_ASA_KEY, Btoi(Txn.application_args[3])),
         App.globalPut(PRICE_KEY, Btoi(Txn.application_args[4])),
+        App.globalPut(SETUP_DONE_KEY, Int(1)),
         Approve(),
     ])
 
@@ -92,6 +106,8 @@ def approval_program():
     # Txn 1: USDC payment from buyer to escrow
     # Txn 2: EARL transfer from escrow to buyer (inner txn)
     buy_earl = Seq([
+        Assert(no_rekey),
+        Assert(Gtxn[1].rekey_to() == Global.zero_address()),
         # Contract must not be paused
         Assert(paused == Int(0)),
 
@@ -140,11 +156,17 @@ def approval_program():
     # --- Admin withdraw: pull assets from escrow ---
     admin_withdraw = Seq([
         Assert(is_admin),
+        Assert(paused == Int(0)),
+        Assert(Or(withdraw_asset == earl_asa, withdraw_asset == usdc_asa)),
+        Assert(withdraw_amount > Int(0)),
+        withdraw_balance,
+        Assert(withdraw_balance.hasValue()),
+        Assert(withdraw_amount <= withdraw_balance.value()),
         InnerTxnBuilder.Begin(),
         InnerTxnBuilder.SetFields({
             TxnField.type_enum: TxnType.AssetTransfer,
-            TxnField.xfer_asset: Btoi(Txn.application_args[1]),
-            TxnField.asset_amount: Btoi(Txn.application_args[2]),
+            TxnField.xfer_asset: withdraw_asset,
+            TxnField.asset_amount: withdraw_amount,
             TxnField.asset_receiver: Txn.sender(),
             TxnField.fee: Int(0),
         }),
@@ -169,22 +191,25 @@ def approval_program():
 
     # --- Router ---
     method = Txn.application_args[0]
-    on_call = Cond(
-        [method == Bytes("setup"), setup],
-        [method == Bytes("update_price"), update_price],
-        [method == Bytes("toggle_pause"), toggle_pause],
-        [method == Bytes("buy_earl"), buy_earl],
-        [method == Bytes("admin_withdraw"), admin_withdraw],
-        [method == Bytes("admin_optin"), admin_optin],
-    )
+    on_call = Seq([
+        Assert(no_rekey),
+        Cond(
+            [method == Bytes("setup"), setup],
+            [method == Bytes("update_price"), update_price],
+            [method == Bytes("toggle_pause"), toggle_pause],
+            [method == Bytes("buy_earl"), buy_earl],
+            [method == Bytes("admin_withdraw"), admin_withdraw],
+            [method == Bytes("admin_optin"), admin_optin],
+        ),
+    ])
 
     program = Cond(
         [Txn.application_id() == Int(0), on_create],
         [Txn.on_completion() == OnComplete.NoOp, on_call],
-        [Txn.on_completion() == OnComplete.UpdateApplication, Seq([Assert(is_admin), Approve()])],
-        [Txn.on_completion() == OnComplete.DeleteApplication, Seq([Assert(is_admin), Approve()])],
-        [Txn.on_completion() == OnComplete.OptIn, Approve()],
-        [Txn.on_completion() == OnComplete.CloseOut, Approve()],
+        [Txn.on_completion() == OnComplete.UpdateApplication, Seq([Assert(no_rekey), Assert(is_admin), Approve()])],
+        [Txn.on_completion() == OnComplete.DeleteApplication, Seq([Assert(no_rekey), Assert(is_admin), Approve()])],
+        [Txn.on_completion() == OnComplete.OptIn, Seq([Assert(no_rekey), Approve()])],
+        [Txn.on_completion() == OnComplete.CloseOut, Seq([Assert(no_rekey), Approve()])],
     )
 
     return program
